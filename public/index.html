@@ -171,6 +171,7 @@ const P = {
   calc:'M6 3h12v18H6zM9 7h6M9 11h.01M12 11h.01M15 11h.01M9 14.5h.01M12 14.5h.01M15 14.5h.01M9 18h.01M12 18h.01M15 18h.01',
   mic:'M12 15a3 3 0 003-3V6a3 3 0 10-6 0v6a3 3 0 003 3zM19 11a7 7 0 01-14 0M12 18v3', print:'M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z',
   send:'M4 12l16-8-6 16-3-7-7-1z', bolt:'M13 3L4 14h7l-1 7 9-11h-7l1-7z', alert:'M12 9v4M12 17h.01M10.3 3.9L2 18a2 2 0 001.7 3h16.6a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z',
+  upload:'M12 16V4M7 9l5-5 5 5M4 16v4h16v-4', camera:'M4 8h3l2-3h6l2 3h3v11H4zM12 17a4 4 0 100-8 4 4 0 000 8z',
   menu:'M4 6h16M4 12h16M4 18h16', x:'M6 6l12 12M18 6L6 18', check:'M5 13l4 4L19 7', trash:'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
   clock:'M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2', back:'M15 18l-6-6 6-6', more:'M5 12h.01M12 12h.01M19 12h.01', money:'M3 6h18v12H3zM12 15a3 3 0 100-6 3 3 0 000 6zM6 9v.01M18 15v.01'
 };
@@ -355,7 +356,7 @@ function saveAttendance(d, map) {
 
 /* ---------- UI shell ---------- */
 const NAV = [
-  ['dashboard', 'Dashboard', 'home'], ['sale', 'New Sale / Bill', 'plus'], ['sales', 'Sales List', 'receipt'],
+  ['dashboard', 'Dashboard', 'home'], ['sale', 'New Sale / Bill', 'plus'], ['upload', 'Upload Bills', 'upload'], ['sales', 'Sales List', 'receipt'],
   ['customers', 'Customers & Sites', 'users'], ['orders', 'Labour Order Sheets', 'clip'], ['stock', 'Stock & Purchase', 'box'],
   ['suppliers', 'Suppliers', 'truck'], ['labour', 'Labour & Salary', 'worker'], ['expenses', 'Expenses', 'wallet'],
   ['accounts', 'Cash & Bank', 'bank'], ['reports', 'Reports', 'chart'], ['calc', 'Size Calculator', 'calc'],
@@ -367,10 +368,10 @@ TITLES.customer = 'Customer Ledger'; TITLES.supplier = 'Supplier Account';
 function renderNav(cur) {
   const active = cur === 'customer' ? 'customers' : cur === 'supplier' ? 'suppliers' : cur;
   $('#navlist').innerHTML = NAV.map(([k, l, i], idx) =>
-    (idx === 3 ? '<div class="pt-3 pb-1 px-3 text-[10px] uppercase tracking-wider text-slate-500">Accounts & stock</div>' : '') +
-    (idx === 11 ? '<div class="pt-3 pb-1 px-3 text-[10px] uppercase tracking-wider text-slate-500">Tools</div>' : '') +
-    `<a href="#${k}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm ${k === active ? 'bg-white/10 text-white font-medium' : 'text-slate-300 hover:bg-white/5 hover:text-white'}">${ic(i)}<span>${l}</span>${k === 'assistant' ? '<span class="ml-auto chip bg-emerald-500/20 text-emerald-300 !text-[10px]">AI</span>' : ''}</a>`).join('');
-  const B = [['dashboard', 'Home', 'home'], ['sale', 'New bill', 'plus'], ['customers', 'Customers', 'users'], ['assistant', 'AI Agent', 'chat']];
+    (k === 'customers' ? '<div class="pt-3 pb-1 px-3 text-[10px] uppercase tracking-wider text-slate-500">Accounts & stock</div>' : '') +
+    (k === 'calc' ? '<div class="pt-3 pb-1 px-3 text-[10px] uppercase tracking-wider text-slate-500">Tools</div>' : '') +
+    `<a href="#${k}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm ${k === active ? 'bg-white/10 text-white font-medium' : 'text-slate-300 hover:bg-white/5 hover:text-white'}">${ic(i)}<span>${l}</span>${k === 'assistant' || k === 'upload' ? '<span class="ml-auto chip bg-emerald-500/20 text-emerald-300 !text-[10px]">AI</span>' : ''}</a>`).join('');
+  const B = [['dashboard', 'Home', 'home'], ['sale', 'New bill', 'plus'], ['upload', 'Upload bill', 'camera'], ['assistant', 'AI Agent', 'chat']];
   $('#bottomnav').innerHTML = B.map(([k, l, i]) => `<a href="#${k}" class="flex flex-col items-center gap-0.5 py-2 text-[11px] ${k === active ? 'text-emerald-600 font-semibold' : 'text-slate-500'}">${ic(i)}${l}</a>`).join('') +
     `<button onclick="openDrawer()" class="flex flex-col items-center gap-0.5 py-2 text-[11px] text-slate-500">${ic('menu')}More</button>`;
 }
@@ -483,6 +484,7 @@ function pgDash() {
     <div><div class="text-sm text-slate-500">${longDate(t)}</div><h2 class="text-2xl font-bold">Assalam o Alaikum, ${esc(me().name)}</h2><a href="#automation" class="inline-flex items-center gap-2 mt-1.5 chip bg-emerald-50 text-emerald-800 border border-emerald-200 !py-1 hover:bg-emerald-100"><span class="w-2 h-2 rounded-full bg-emerald-500 live-dot"></span>${AUTOS.filter(a => S.settings.auto[a.k]).length} automations running · ${S.log.filter(l => l.t >= new Date(today() + 'T00:00:00').getTime()).length} jobs done today</a></div>
     <div class="flex flex-wrap gap-2">
       <a href="#sale" class="btn-p edit-only">${ic('plus', 'w-4 h-4')}New bill</a>
+      <a href="#upload" class="btn edit-only">${ic('camera', 'w-4 h-4')}Upload bill photo</a>
       <button class="btn edit-only" onclick="openReceipt()">${ic('money', 'w-4 h-4')}Receive payment</button>
       <button class="btn edit-only" onclick="openExpense('factory')">${ic('wallet', 'w-4 h-4')}Add expense</button>
       <a href="#assistant" class="btn">${ic('mic', 'w-4 h-4')}Speak / WhatsApp entry</a>
@@ -1349,6 +1351,7 @@ const AUTOS = [
   { k:'report', n:'Daily WhatsApp report', w:() => `Every day at ${clock(rt())}`, d:'Sales, cash, udhaar, expenses, stock and labour in one message to the owners group.', run:() => sendReport(today(), today(), 'Today', false) },
   { k:'attRemind', n:'Attendance reminder', w:() => 'Every day at 10:00 AM', d:'If labour attendance is not marked by 10 AM, the 2 entry users get a reminder.', run:() => attReminder(true) },
   { k:'smartFill', n:'Smart bill filling', w:() => 'On every new bill', d:"Picks the customer's last site, stone and rate by itself. Billing size and amount are worked out as you type.", run:null },
+  { k:'billScan', n:'Bill photo reading', w:() => 'When a bill photo is uploaded', d:'Reads supplier or customer, stone, sq ft, rate and total from the photo and adds it to the right account by itself. Same bill twice is stopped.', run:null },
   { k:'orderSheet', n:'Labour order sheet', w:() => 'On every bill', d:'Cutting sizes and finishing for labour, ready to print or save as PDF.', run:null },
   { k:'lowStock', n:'Low stock + purchase order', w:() => 'On every bill', d:'When a stone goes below its minimum, a purchase order for the usual supplier is made by itself. You only press OK.', run:() => scanStock() },
   { k:'creditGuard', n:'Credit limit guard', w:() => 'On every udhaar bill', d:'Shows a warning on the bill and alerts the owner when a customer goes over their credit limit.', run:null },
@@ -1366,7 +1369,7 @@ const SIDES = [['dark', 'Dark', '#0f172a'], ['navy', 'Navy', '#0b1f3a'], ['brand
 function migrate() {
   S.settings.theme = Object.assign({ acc:'#059669', side:'dark', big:false }, S.settings.theme || {});
   AUTOS.forEach(a => { if (S.settings.auto[a.k] === undefined) S.settings.auto[a.k] = true; });
-  S.outbox = S.outbox || []; S.pos = S.pos || []; S.autoLast = S.autoLast || {}; S.autoDay = S.autoDay || {};
+  S.outbox = S.outbox || []; S.billNos = S.billNos || []; S.pos = S.pos || []; S.autoLast = S.autoLast || {}; S.autoDay = S.autoDay || {};
 }
 function applyTheme() {
   const t = S.settings.theme, r = document.documentElement.style;
@@ -1622,7 +1625,272 @@ function setRole(id, role) {
 function askReset() { modal('Reset demo data?', '<p class="text-sm">All entries go back to the sample data.</p>', `<button class="btn" onclick="closeModal()">Cancel</button><button class="btn-p !bg-rose-600" onclick="doReset()">Reset</button>`); }
 function doReset() { localStorage.removeItem(KEY); draft = null; seed(); migrate(); lowStock().forEach(makePO); save(); applyTheme(); closeModal(); location.hash = 'dashboard'; render(); toast('Demo data reset'); }
 
-const PAGES = { dashboard:pgDash, sale:pgSale, sales:pgSales, customers:pgCustomers, customer:pgCustomer, orders:pgOrders, stock:pgStock, suppliers:pgSuppliers, supplier:pgSupplier,
+/* =========================================================
+   UPLOAD BILLS - photo is read and added to the right account by itself
+   ========================================================= */
+const UP = [];
+let upQ = Promise.resolve(), tessP = null;
+const UPT = { purchase:['Supplier bill', 'truck'], expense:['Expense bill', 'wallet'], receipt:['Payment received', 'money'], sale:['Sale bill', 'receipt'] };
+const upNum = s => +String(s).replace(/,/g, '') || 0;
+const upKey = f => (f.type + '|' + (f.partyId || f.cat) + '|' + f.billNo).toLowerCase();
+const UP_GEN = new Set(['marble', 'granite', 'mills', 'house', 'supply', 'stone', 'traders', 'builders', 'construction', 'interiors', 'contractor', 'developers', 'customer', 'walk', 'the', 'and', 'shop', 'flat', 'phase', 'town', 'main', 'own', 'tower', 'factory']);
+const UP_CM = [[/\b(bijli|electric\w*|wapda|lesco|iesco|fesco|gepco|mepco)\b/, 'Electricity'], [/\b(diesel|petrol|fuel)\b/, 'Diesel/Fuel'], [/\b(chai|tea|khana|food|lunch|hotel|restaurant)\b/, 'Tea & Food'],
+  [/\b(blade|blades|segment|cutter|disc)\b/, 'Cutting blades'], [/\b(repair|mistri|workshop|spare)\b/, 'Machine repair'], [/\b(kiraya|rent)\b/, 'Rent'], [/\b(transport|rickshaw|loader|freight|cargo)\b/, 'Transport'],
+  [/\b(sabzi|rashan|grocery|doodh|milk)\b/, 'Grocery'], [/\b(school|fees|tuition|academy)\b/, 'School fees'], [/\b(sui gas|gas bill|sngpl|ssgc)\b/, 'Gas/Electric bill'], [/\b(dawai|medicine|pharmacy|doctor|hospital|medical|clinic)\b/, 'Medical']];
+
+/* read the text of a bill and fill the boxes */
+function readBill(raw, forceType) {
+  const text = String(raw || '').replace(/(\d)\.(\d{3})(?!\d)/g, '$1,$2'), low = text.toLowerCase();
+  const lines = low.split(/\n+/).map(s => s.trim()).filter(Boolean), found = {};
+  const f = { type:'expense', date:today(), billNo:'', partyId:'', siteId:'', productId:'', sqft:0, rate:0, total:0, paid:0, acc:'cash', kind:'factory', cat:'' };
+  const words = s => s.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(w => w.length > 2 && !/^\d+$/.test(w) && !UP_GEN.has(w));
+  const score = name => { const w = words(name); return w.length ? w.filter(x => new RegExp('\\b' + x + '\\b').test(low)).length / w.length : 0; };
+  const best = list => { let b = null, bs = 0; list.forEach(x => { const s = score(x.name); if (s > bs) { bs = s; b = x; } }); return bs >= 0.5 ? b : null; };
+  const sup = best(S.suppliers), cus = best(S.customers.filter(c => !c.walkin)), pr = best(S.products);
+  let cat = ''; for (const [r, c] of UP_CM) if (r.test(low)) { cat = c; break; }
+  if (forceType) f.type = forceType;
+  else if (sup) f.type = 'purchase';
+  else if (cus && !pr && /receipt|received|deposit|payment/.test(low)) f.type = 'receipt';
+  else if (cus) f.type = 'sale';
+  else if (pr && !cat) f.type = 'purchase';
+  if (f.type === 'purchase' && sup) { f.partyId = sup.id; found.partyId = 1; }
+  if ((f.type === 'sale' || f.type === 'receipt') && cus) {
+    f.partyId = cus.id; found.partyId = 1;
+    const st = (cus.sites || []).map(s => [s, score(s.name)]).sort((a, b) => b[1] - a[1])[0];
+    if (st && st[1] >= 0.5) { f.siteId = st[0].id; found.siteId = 1; }
+  }
+  if (pr && f.type !== 'expense' && f.type !== 'receipt') { f.productId = pr.id; found.productId = 1; }
+  if (f.type === 'expense' && cat) {
+    if (/\b(ghar|home|household|school|grocery|sabzi|medical|doctor)\b/.test(low) || (CATS.home.includes(cat) && !CATS.factory.includes(cat))) { f.kind = 'home'; if (cat === 'Electricity') cat = 'Gas/Electric bill'; }
+    f.cat = CATS[f.kind].includes(cat) ? cat : 'Other'; found.cat = 1;
+  }
+  const mq = low.match(/(\d[\d,]*(?:\.\d+)?)\s*(?:sq\.?\s*f(?:ee)?t|sft|s\.ft|square\s*f(?:ee|oo)?t|feet|ft)\b/);
+  if (mq) { f.sqft = upNum(mq[1]); found.sqft = 1; }
+  const mr = low.match(/(?:rate|@|per\s*sq)[^\d\n]{0,14}(\d[\d,]*(?:\.\d+)?)/) || low.match(/(\d[\d,]*)\s*(?:\/|per)\s*(?:sq|ft|sft)/);
+  if (mr) { f.rate = upNum(mr[1]); found.rate = 1; }
+  const N = s => (s.replace(/\b\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{2,4}\b/g, '').match(/\d[\d,]*(?:\.\d+)?/g) || []).map(upNum).filter(x => x >= 10);
+  const PRI = [/grand\s*total/, /net\s*(?:total|amount|payable)/, /payable/, /total/, /amount\s*received|received\s*amount/, /amount|\brs\.?\s*\d/];
+  outer: for (const r of PRI) for (const ln of lines) if (r.test(ln)) { const v = N(ln); if (v.length) { f.total = v[v.length - 1]; found.total = 1; break outer; } }
+  if (!f.total && f.sqft && f.rate) { f.total = Math.round(f.sqft * f.rate); found.total = 1; }
+  if (f.total && f.sqft && !f.rate) { f.rate = r2(f.total / f.sqft); found.rate = 1; }
+  const md = low.match(/\b(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})\b/);
+  if (md) { const y = +md[3] < 100 ? 2000 + +md[3] : +md[3], s = y + '-' + z(+md[2]) + '-' + z(+md[1]); if (+md[2] >= 1 && +md[2] <= 12 && +md[1] >= 1 && +md[1] <= 31 && s <= today() && s > addDays(today(), -400)) { f.date = s; found.date = 1; } }
+  const mb = text.match(/(?:bill|invoice|inv|receipt|ref(?:erence)?|challan|slip)\s*(?:no\.?|number|#)\s*[:#.\-]?\s*([A-Za-z0-9][A-Za-z0-9\-\/ ]{0,24})/i);
+  if (mb) { f.billNo = mb[1].trim().toUpperCase(); found.billNo = 1; }
+  f.acc = /\b(bank|online|transfer|cheque|ibft|deposit|raast)\b/.test(low) ? 'bank' : 'cash';
+  const mp = low.match(/\b(?:paid|advance|amount\s*paid)\b\s*[:\-]?\s*(?:rs\.?\s*)?(\d[\d,]*)/);
+  if (f.type === 'expense' || f.type === 'receipt') f.paid = f.total;
+  else if (mp) { f.paid = Math.min(upNum(mp[1]), f.total || Infinity); found.paid = 1; }
+  else if (/\b(cash|paid in full|fully paid)\b/.test(low) && !/on account|credit|udhaar|udhar|balance due/.test(low)) { f.paid = f.total; found.paid = 1; }
+  return { f, found };
+}
+function upMissing(f) {
+  const m = [], t = f.type;
+  if (t !== 'expense' && !f.partyId) m.push('partyId');
+  if ((t === 'purchase' || t === 'sale') && !f.productId) m.push('productId');
+  if ((t === 'purchase' || t === 'sale') && !(f.sqft > 0)) m.push('sqft');
+  if (t === 'expense' && !f.cat) m.push('cat');
+  if (!(f.total > 0)) m.push('total');
+  return m;
+}
+const upParty = f => f.type === 'purchase' ? supp(f.partyId).name : f.type === 'expense' ? (f.kind === 'home' ? 'Home' : 'Factory') + ' - ' + f.cat : cust(f.partyId).name;
+
+/* photo -> canvas -> text */
+function loadTess() {
+  if (window.Tesseract) return Promise.resolve();
+  if (!tessP) tessP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'; s.onload = res; s.onerror = () => { tessP = null; rej(new Error('offline')); }; document.head.appendChild(s); });
+  return tessP;
+}
+function upImg(src) {
+  return new Promise((res, rej) => {
+    if (src instanceof HTMLCanvasElement) return res(src);
+    const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = URL.createObjectURL(src);
+  });
+}
+function upScale(img, max) {
+  const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height, k = Math.min(1, max / Math.max(w, h));
+  const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height); return c;
+}
+async function upRead(u, src, hint) {
+  let text = '';
+  if (src) {
+    try {
+      const img = await upImg(src); u.img = upScale(img, 1000).toDataURL('image/jpeg', 0.8); u.msg = 'Getting the reader ready'; upPaint(u);
+      await loadTess();
+      const r = await Tesseract.recognize(upScale(img, 1800), 'eng', { logger:m => {
+        if (m.status === 'recognizing text') { u.p = m.progress; u.msg = 'Reading the text on the bill'; } else u.msg = 'Getting the reader ready (first time takes a few seconds)';
+        upProg(u); } });
+      text = r.data.text || '';
+    } catch (e) { u.ocrErr = true; }
+  }
+  if (hint && (!text || upMissing(readBill(text).f).length)) text = hint;
+  u.text = text; u.p = 1;
+  const r = readBill(text); u.f = r.f; u.found = r.found;
+  const dup = u.f.billNo && S.billNos.includes(upKey(u.f));
+  u.status = dup ? 'dup' : 'check';
+  upPaint(u);
+  if (!dup && S.settings.auto.billScan && !upMissing(u.f).length) { await new Promise(r => setTimeout(r, 900)); upSave(u.id, true); }
+}
+function upStart(name, src, hint) {
+  const u = { id:uid(), name, status:'reading', p:0, msg:'Opening the photo', f:null, found:{}, fresh:true };
+  UP.unshift(u);
+  if ((location.hash.slice(1) || 'dashboard') !== 'upload') location.hash = 'upload';
+  else { const L = $('#upList'); if (L) { const e = $('#upEmpty'); if (e) e.remove(); L.insertAdjacentHTML('afterbegin', upCard(u)); } }
+  upQ = upQ.then(() => upRead(u, src, hint)).catch(() => {});
+}
+function upFiles(files) {
+  if (!need()) return;
+  const list = [...(files || [])], imgs = list.filter(f => /^image\//.test(f.type));
+  if (list.length > imgs.length) toast('Please upload a photo or screenshot of the bill (JPG or PNG).');
+  imgs.forEach(f => upStart(f.name, f));
+}
+function upSample(k) {
+  if (!need()) return;
+  const d = new Date(), ds = z(d.getDate()) + '/' + z(d.getMonth() + 1) + '/' + d.getFullYear(), mon = d.toLocaleDateString('en-GB', { month:'long', year:'numeric' });
+  const B = {
+    sup:{ file:'Sample - supplier bill.jpg', head:'#1e3a5f', title:'MARDAN MARBLE MILLS', lines:['Industrial Estate, Mardan    Ph: 0311-5550201', '', 'INVOICE No: MM-4471', 'Date: ' + ds, 'Bill to: ' + S.settings.name + ', ' + S.settings.city, '', 'Item: Badal Marble 20mm slabs', 'Quantity: 1500 sq ft', 'Rate: 120 per sq ft', 'Loading: included', '', '*GRAND TOTAL: Rs 180,000', 'Payment: on account'] },
+    elec:{ file:'Sample - electricity bill.jpg', head:'#0f766e', title:'LESCO  ELECTRICITY BILL', lines:['Industrial connection', '', 'Reference No: 24 11234 0567800', 'Name: ' + S.settings.name, 'Billing month: ' + mon, 'Units used: 3,120', 'Bill date: ' + ds, '', '*Amount payable: Rs 52,300', 'Paid through bank'] },
+    pay:{ file:'Sample - payment slip.jpg', head:'#7c2d12', title:'PAYMENT RECEIPT', lines:['Receipt No: 2290', 'Date: ' + ds, '', 'Received from: Kamran Interiors', 'Site: House 7, Valencia', '', '*Amount: Rs 50,000', 'Paid by: Online bank transfer', '', 'Signature: ____________'] }
+  }[k];
+  const hint = [B.title, ...B.lines.map(l => l.replace('*', ''))].join('\n');
+  const c = document.createElement('canvas'); c.width = 900; c.height = 1180;
+  let g = null; try { g = c.getContext('2d'); } catch (e) {}
+  if (!g) return upStart(B.file, null, hint);
+  g.fillStyle = '#fdfdfb'; g.fillRect(0, 0, 900, 1180); g.fillStyle = B.head; g.fillRect(0, 0, 900, 130);
+  g.fillStyle = '#fff'; g.font = 'bold 46px Arial'; g.fillText(B.title, 50, 85);
+  let y = 210;
+  B.lines.forEach(l => {
+    if (!l) { g.strokeStyle = '#cbd5e1'; g.setLineDash([8, 8]); g.beginPath(); g.moveTo(50, y - 22); g.lineTo(850, y - 22); g.stroke(); y += 30; return; }
+    const strong = l[0] === '*'; g.fillStyle = '#111'; g.font = (strong ? 'bold 40px' : '32px') + ' Arial'; g.fillText(strong ? l.slice(1) : l, 50, y); y += strong ? 70 : 58;
+  });
+  upStart(B.file, c, hint);
+}
+
+/* change, save, remove */
+function upSet(id, k, v) {
+  const u = UP.find(x => x.id === id); if (!u) return; let f = u.f;
+  if (k === 'type') { const r = readBill(u.text || '', v); r.f.total = r.f.total || f.total; r.f.date = f.date; r.f.billNo = f.billNo; u.f = r.f; u.found = r.found; return upPaint(u); }
+  if (['sqft', 'rate', 'total', 'paid'].includes(k)) v = +v || 0;
+  f[k] = v; u.found[k] = 1;
+  if (k === 'kind' && !CATS[v].includes(f.cat)) f.cat = '';
+  if (k === 'partyId') f.siteId = '';
+  if ((k === 'sqft' || k === 'rate') && f.sqft && f.rate) f.total = Math.round(f.sqft * f.rate);
+  upPaint(u);
+}
+function upSave(id, auto) {
+  const u = UP.find(x => x.id === id); if (!u || u.status === 'saved') return;
+  if (!auto && !need()) return;
+  const f = u.f; if (upMissing(f).length) { upPaint(u); return toast('Please fill the red boxes first.'); }
+  const note = 'Bill photo' + (f.billNo ? ' #' + f.billNo : ''), paid = Math.min(f.paid || 0, f.total);
+  let steps;
+  if (f.type === 'purchase') steps = savePurchase({ date:f.date, supplierId:f.partyId, productId:f.productId, sqft:f.sqft, rate:f.rate || r2(f.total / f.sqft), amount:f.total, paid, acc:f.acc, note });
+  else if (f.type === 'expense') steps = saveExpense({ date:f.date, kind:f.kind, cat:f.cat, amount:f.total, acc:f.acc, note });
+  else if (f.type === 'receipt') steps = saveReceipt({ date:f.date, customerId:f.partyId, siteId:f.siteId, amount:f.total, acc:f.acc, note });
+  else {
+    const rate = f.rate || r2(f.total / f.sqft), amount = Math.round(f.sqft * rate);
+    const item = { productId:f.productId, al:0, aw:0, qty:1, bl:0, bw:0, asq:f.sqft, sqft:f.sqft, rate, amount, finish:'Plain' };
+    steps = saveSale({ date:f.date, customerId:f.partyId, siteId:f.siteId, items:[item], sub:amount, delivery:Math.max(0, f.total - amount), discount:Math.max(0, amount - f.total), total:f.total,
+      method:paid >= f.total ? (f.acc === 'bank' ? 'bank' : 'cash') : 'credit', payAcc:f.acc, paid });
+  }
+  steps.unshift(`Bill read from the photo${f.billNo ? ' (no. ' + f.billNo + ')' : ''}${auto ? ' and added by itself' : ''}`);
+  if (f.billNo) S.billNos.push(upKey(f));
+  save(); u.status = 'saved'; u.steps = steps; u.auto = !!auto; upPaint(u); updateChip();
+  toast(auto ? 'Bill added by itself' : 'Bill added');
+}
+function upSaveAll() { UP.filter(u => u.status === 'check' && !upMissing(u.f).length).forEach(u => upSave(u.id)); }
+function upRemove(id) { const i = UP.findIndex(x => x.id === id); if (i > -1) UP.splice(i, 1); const e = $('#up_' + id); if (e) e.remove(); upBarPaint(); }
+function upZoom(id) { const u = UP.find(x => x.id === id); if (u && u.img) modal('Bill photo', `<img src="${u.img}" alt="bill" class="w-full rounded-lg border">`, '<button class="btn" onclick="closeModal()">Close</button>', true); }
+
+/* drawing */
+function upProg(u) { const b = $('#upp_' + u.id), m = $('#upm_' + u.id); if (b) b.style.width = Math.max(4, Math.round(u.p * 100)) + '%'; if (m) m.textContent = u.msg; }
+function upPaint(u) { const e = $('#up_' + u.id); if (e) e.outerHTML = upCard(u); upBarPaint(); }
+function upBar() {
+  const ready = UP.filter(u => u.status === 'check' && !upMissing(u.f).length).length, done = UP.filter(u => u.status === 'saved').length, wait = UP.filter(u => u.status === 'reading').length;
+  if (!UP.length) return '';
+  return `<div class="flex flex-wrap items-center gap-2 text-sm"><span class="chip bg-emerald-100 text-emerald-800">${done} added</span>${wait ? `<span class="chip bg-sky-100 text-sky-800">${wait} reading</span>` : ''}${ready ? `<span class="chip bg-amber-100 text-amber-800">${ready} ready for your OK</span>` : ''}
+    ${ready > 1 ? `<button class="btn-p !py-1.5 text-sm ml-auto edit-only" onclick="upSaveAll()">${ic('check', 'w-4 h-4')}Add all ${ready}</button>` : ''}</div>`;
+}
+function upBarPaint() { const b = $('#upBar'); if (b) b.innerHTML = upBar(); }
+function upForm(u) {
+  const f = u.f, miss = upMissing(f), t = f.type;
+  const C = k => 'inp ' + (miss.includes(k) ? '!border-rose-400 !bg-rose-50' : u.found[k] ? '!border-emerald-400 !bg-emerald-50/60' : '');
+  const N = (k, l) => fld(l, `<input type="number" inputmode="decimal" class="${C(k)}" value="${f[k] || ''}" onchange="upSet('${u.id}','${k}',this.value)">`);
+  const D = (k, l, ty) => fld(l, `<input type="${ty}" class="${C(k)}" value="${esc(f[k] || '')}" onchange="upSet('${u.id}','${k}',this.value)">`);
+  const Sel = (k, l, opts, blank = true) => fld(l, `<select class="${C(k)}" onchange="upSet('${u.id}','${k}',this.value)">${blank ? '<option value="">- choose -</option>' : ''}${opts.map(([v, n]) => `<option value="${v}" ${f[k] === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`);
+  const acc = l => Sel('acc', l, [['cash', 'Cash'], ['bank', 'Bank']], false);
+  const custs = S.customers.filter(c => !c.walkin).map(c => [c.id, c.name]), stones = S.products.map(p => [p.id, p.name]);
+  const sites = f.partyId && t !== 'purchase' ? (cust(f.partyId).sites || []).map(s => [s.id, s.name]) : [], siteSel = sites.length ? Sel('siteId', 'House / site', sites) : '';
+  let g = '';
+  if (t === 'purchase') g = Sel('partyId', 'Supplier', S.suppliers.map(s => [s.id, s.name])) + Sel('productId', 'Stone', stones) + N('sqft', 'Sq ft') + N('rate', 'Rate / sq ft') + N('total', 'Bill total (Rs)') + N('paid', 'Paid now (Rs)') + acc('Paid from');
+  if (t === 'sale') g = Sel('partyId', 'Customer', custs) + siteSel + Sel('productId', 'Stone', stones) + N('sqft', 'Sq ft') + N('rate', 'Rate / sq ft') + N('total', 'Bill total (Rs)') + N('paid', 'Paid now (Rs)') + acc('Paid by');
+  if (t === 'receipt') g = Sel('partyId', 'Received from', custs) + siteSel + N('total', 'Amount (Rs)') + acc('Received in');
+  if (t === 'expense') g = Sel('kind', 'Factory or home', [['factory', 'Factory'], ['home', 'Home']], false) + Sel('cat', 'Category', CATS[f.kind].map(c => [c, c])) + N('total', 'Amount (Rs)') + acc('Paid from');
+  g += D('date', 'Date', 'date') + D('billNo', 'Bill no.', 'text');
+  const types = Object.entries(UPT).map(([k, [n, i]]) => `<button onclick="upSet('${u.id}','type','${k}')" class="chip !py-1.5 !px-3 border gap-1.5 ${t === k ? 'bg-slate-900 text-white border-slate-900' : 'bg-white border-slate-300 text-slate-700'}">${ic(i, 'w-3.5 h-3.5')}${n}</button>`).join('');
+  const nFound = Object.values(u.found).filter(Boolean).length;
+  return `<div class="flex flex-wrap items-center gap-2 mb-2"><span class="font-semibold">${u.status === 'dup' ? 'Added before?' : 'Read from the bill'}</span>${miss.length ? `<span class="chip bg-rose-100 text-rose-700">${miss.length} box${miss.length > 1 ? 'es' : ''} need you</span>` : '<span class="chip bg-emerald-100 text-emerald-800">All clear</span>'}</div>
+    ${u.status === 'dup' ? `<div class="text-sm rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 mb-2">Bill no. <b>${esc(f.billNo)}</b> was already added, so it was not added again. Press Add only if this is a different bill.</div>` : ''}
+    ${u.ocrErr && !nFound ? '<div class="text-sm rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 mb-2">This photo could not be read clearly. Please fill the boxes. Next time take the photo flat, in good light.</div>' : ''}
+    <div class="flex flex-wrap gap-1.5 mb-3">${types}</div>
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-x-3 gap-y-2">${g}</div>
+    <div class="flex flex-wrap items-center gap-2 mt-3"><span class="text-[11px] text-slate-400 flex items-center gap-1.5"><span class="w-3 h-3 rounded border border-emerald-400 bg-emerald-50"></span>read from bill<span class="w-3 h-3 rounded border border-rose-400 bg-rose-50 ml-2"></span>please fill</span>
+      <button class="btn-p ml-auto edit-only" onclick="upSave('${u.id}')">${ic('check', 'w-4 h-4')}Add to accounts</button></div>
+    ${u.text ? `<details class="mt-2 text-xs"><summary class="cursor-pointer text-slate-500">Text read from the photo</summary><pre class="whitespace-pre-wrap font-sans bg-slate-50 rounded-lg p-2 mt-1 max-h-40 overflow-auto">${esc(u.text)}</pre></details>` : ''}`;
+}
+function upCard(u) {
+  const thumb = u.img ? `<img src="${u.img}" alt="bill" class="w-full sm:w-36 h-44 sm:h-48 object-cover object-top rounded-xl border border-slate-200 cursor-zoom-in" onclick="upZoom('${u.id}')">`
+    : `<div class="w-full sm:w-36 h-44 sm:h-48 rounded-xl bg-slate-100 grid place-items-center text-slate-300 ${u.status === 'reading' ? 'animate-pulse' : ''}">${ic('receipt', 'w-10 h-10')}</div>`;
+  let body;
+  if (u.status === 'reading') body = `<div class="flex items-center gap-2 font-semibold"><span class="w-4 h-4 rounded-full border-2 border-emerald-500 border-t-transparent animate-spin"></span>Reading the bill...</div>
+    <div id="upm_${u.id}" class="text-sm text-slate-500 mt-1">${esc(u.msg)}</div>
+    <div class="h-2 bg-slate-100 rounded-full overflow-hidden mt-3"><div id="upp_${u.id}" class="h-full bg-emerald-500 transition-all duration-300" style="width:${Math.max(4, Math.round(u.p * 100))}%"></div></div>
+    <ol class="text-xs text-slate-500 mt-3 space-y-1 list-decimal list-inside"><li>Read the text on the bill</li><li>Find supplier or customer, stone, sq ft, rate and total</li><li>Add it to the right account, stock and cash book</li></ol>`;
+  else if (u.status === 'saved') {
+    const f = u.f, link = f.type === 'purchase' ? '#supplier/' + f.partyId : f.type === 'expense' ? '#expenses' : '#customer/' + f.partyId;
+    body = `<div class="flex items-center gap-2 font-semibold text-emerald-700">${ic('check', 'w-5 h-5')}${u.auto ? 'Added by itself' : 'Added'}</div>
+      <div class="text-sm mt-1"><b>${UPT[f.type][0]}</b> · ${esc(upParty(f))} · <b>${rs(f.total)}</b></div>
+      <ul class="mt-2 space-y-1">${u.steps.map(s => `<li class="flex gap-2 text-xs text-slate-600">${ic('check', 'w-3.5 h-3.5 text-emerald-600 mt-0.5')}<span>${esc(s)}</span></li>`).join('')}</ul>
+      <a href="${link}" class="btn !py-1 text-xs mt-3 inline-flex">Open account</a>`;
+  } else body = upForm(u);
+  const pop = u.fresh ? 'pop' : ''; u.fresh = false;
+  return `<div id="up_${u.id}" class="card p-4 ${pop} ${u.status === 'saved' ? '!border-emerald-200 !bg-emerald-50/40' : ''}"><div class="flex flex-col sm:flex-row gap-4">${thumb}<div class="flex-1 min-w-0">
+    <div class="flex items-center gap-2 mb-2 text-xs text-slate-400"><span class="truncate">${esc(u.name)}</span>${u.status !== 'reading' ? `<button class="ml-auto p-1 rounded hover:bg-slate-100 hover:text-rose-600" title="Remove from this list" onclick="upRemove('${u.id}')">${ic('x', 'w-4 h-4')}</button>` : ''}</div>${body}</div></div></div>`;
+}
+function pgUpload() {
+  const step = (n, t, d) => `<div class="flex gap-3"><div class="w-8 h-8 rounded-full bg-emerald-600 text-white grid place-items-center font-bold text-sm shrink-0">${n}</div><div><div class="font-semibold text-sm">${t}</div><div class="text-xs text-slate-500">${d}</div></div></div>`;
+  return `
+  <div class="card p-5 mb-4">
+    <div class="rounded-2xl border-2 border-dashed border-emerald-300 bg-emerald-50/50 p-6 text-center transition-colors"
+      ondragover="event.preventDefault();this.classList.add('!bg-emerald-100')" ondragleave="this.classList.remove('!bg-emerald-100')" ondrop="event.preventDefault();this.classList.remove('!bg-emerald-100');upFiles(event.dataTransfer.files)">
+      <div class="w-14 h-14 mx-auto rounded-2xl bg-emerald-600 text-white grid place-items-center mb-3">${ic('upload', 'w-7 h-7')}</div>
+      <h2 class="text-xl font-bold">Upload bills - they are added by themselves</h2>
+      <p class="text-sm text-slate-500 mt-1 max-w-xl mx-auto">Supplier bills, electricity and other expense bills, customer payment slips. Take a photo or pick many at once.</p>
+      <div class="flex flex-wrap justify-center gap-2 mt-4 edit-only">
+        <label class="btn-p cursor-pointer">${ic('camera', 'w-4 h-4')}Take photo<input type="file" accept="image/*" capture="environment" class="sr-only" onchange="upFiles(this.files);this.value=''"></label>
+        <label class="btn cursor-pointer">${ic('upload', 'w-4 h-4')}Choose bills<input type="file" accept="image/*" multiple class="sr-only" onchange="upFiles(this.files);this.value=''"></label>
+      </div>
+      <div class="text-xs text-slate-400 mt-3 hidden sm:block">or drag bill photos here</div>
+    </div>
+    <div class="grid sm:grid-cols-3 gap-4 mt-5">
+      ${step(1, 'Upload', 'Photo, screenshot or WhatsApp image of any bill.')}
+      ${step(2, 'System reads it', 'Supplier or customer, stone, sq ft, rate, total, date and bill no.')}
+      ${step(3, 'Added by itself', 'Stock, supplier or customer account, cash or bank book. Same bill twice is stopped.')}
+    </div>
+    <div class="flex flex-wrap items-center gap-2 mt-5 pt-4 border-t border-slate-100">
+      <span class="text-sm text-slate-500">No bill at hand? Try a sample:</span>
+      <button class="btn !py-1.5 text-sm edit-only" onclick="upSample('sup')">${ic('truck', 'w-4 h-4')}Supplier bill</button>
+      <button class="btn !py-1.5 text-sm edit-only" onclick="upSample('elec')">${ic('bolt', 'w-4 h-4')}Electricity bill</button>
+      <button class="btn !py-1.5 text-sm edit-only" onclick="upSample('pay')">${ic('money', 'w-4 h-4')}Payment slip</button>
+      <span class="sm:ml-auto flex items-center gap-2 text-xs text-slate-600">Add by itself when everything is clear ${toggleBtn('billScan')}</span>
+    </div>
+    <p class="text-[11px] text-slate-400 mt-3">Printed bills are read best. For handwritten bills the system fills what it can and shows red boxes for the rest.</p>
+  </div>
+  <div id="upBar" class="mb-3">${upBar()}</div>
+  <div id="upList" class="space-y-3">${UP.map(upCard).join('') || '<div id="upEmpty" class="text-center text-sm text-slate-400 py-8">Uploaded bills show here.</div>'}</div>`;
+}
+
+const PAGES = { upload:pgUpload, dashboard:pgDash, sale:pgSale, sales:pgSales, customers:pgCustomers, customer:pgCustomer, orders:pgOrders, stock:pgStock, suppliers:pgSuppliers, supplier:pgSupplier,
   labour:pgLabour, expenses:pgExpenses, accounts:pgAccounts, reports:pgReports, calc:pgCalc, assistant:pgAssistant, automation:pgAuto, settings:pgSettings };
 
 /* =========================================================
