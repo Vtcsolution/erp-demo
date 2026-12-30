@@ -383,7 +383,7 @@ function renderHeader() {
   $('#logo').textContent = S.settings.name.split(/\s+/).filter(w => /^[A-Za-z0-9]/.test(w)).slice(0, 2).map(w => w[0].toUpperCase()).join('') || 'F';
   $('#usersel').innerHTML = S.users.map(u => `<option value="${u.id}" ${u.id === S.me ? 'selected' : ''}>${esc(u.name)}${u.role === 'entry' ? '' : ' (view)'}</option>`).join('');
   $('#rolebar').innerHTML = canEdit() ? '' :
-    `<div class="bg-amber-50 border-t border-amber-200 text-amber-800 text-xs sm:text-sm px-4 lg:px-6 py-2">Logged in as <b>${esc(me().name)}</b> - view only. You can see every report, but only the 2 entry users can add or change entries.</div>`;
+    `<div class="bg-amber-50 border-t border-amber-200 text-amber-800 text-xs sm:text-sm px-4 lg:px-6 py-2 flex flex-wrap items-center gap-2"><span>Logged in as <b>${esc(me().name)}</b> - view only. You can see every report, but only the 2 entry users can add or change entries.</span><button onclick="setUser('u1')" class="ml-auto rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold px-3 py-1">Switch to Owner</button></div>`;
   document.body.classList.toggle('viewonly', !canEdit());
   updateChip();
 }
