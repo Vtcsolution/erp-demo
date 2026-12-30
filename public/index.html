@@ -1,0 +1,1472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Marble & Granite Factory ERP - Demo</title>
+<meta name="robots" content="noindex">
+<script src="https://cdn.tailwindcss.com"></script>
+<style type="text/tailwindcss">
+@layer components {
+  .inp { @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500; }
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition whitespace-nowrap; }
+  .btn-p { @apply inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold bg-emerald-600 text-white hover:bg-emerald-700 transition whitespace-nowrap; }
+  .card { @apply bg-white rounded-2xl border border-slate-200 shadow-sm; }
+  .lbl { @apply block text-xs font-medium text-slate-600 mb-1; }
+  .th { @apply text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wide px-3 py-2 bg-slate-50 whitespace-nowrap; }
+  .td { @apply px-3 py-2 border-t border-slate-100 text-sm align-top; }
+  .chip { @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap; }
+  .tab { @apply px-3 py-1.5 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 whitespace-nowrap; }
+  .tab-on { @apply bg-slate-900 text-white hover:bg-slate-900; }
+}
+</style>
+<style>
+  body { -webkit-tap-highlight-color: transparent; }
+  #printArea { display: none; }
+  .viewonly .edit-only { opacity: .4; pointer-events: none; }
+  .wa-bg { background-color: #efeae2; background-image: radial-gradient(#d9d2c5 1px, transparent 1px); background-size: 18px 18px; }
+  @media print {
+    body > *:not(#printArea) { display: none !important; }
+    #printArea { display: block !important; }
+    @page { margin: 12mm; }
+  }
+</style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased">
+
+<div id="overlay" class="fixed inset-0 bg-black/40 z-30 hidden lg:hidden" onclick="closeDrawer()"></div>
+
+<div class="min-h-screen flex">
+  <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-40 h-screen w-64 shrink-0 bg-slate-900 text-white flex flex-col -translate-x-full lg:translate-x-0 transition-transform duration-200">
+    <div class="px-5 py-5 border-b border-white/10">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-stone-100 via-stone-300 to-stone-500 grid place-items-center text-slate-900 font-bold text-sm shadow-inner">MG</div>
+        <div class="min-w-0">
+          <div id="fname" class="font-semibold leading-tight truncate"></div>
+          <div class="text-xs text-slate-400">Factory ERP + AI Agent</div>
+        </div>
+      </div>
+    </div>
+    <nav id="navlist" class="flex-1 overflow-y-auto p-3 space-y-0.5"></nav>
+    <div class="p-4 border-t border-white/10 text-[11px] text-slate-400">Demo by Greatodeal AI · sample data</div>
+  </aside>
+
+  <div class="flex-1 min-w-0">
+    <header class="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200">
+      <div class="flex items-center gap-2 px-4 lg:px-6 h-16">
+        <button class="lg:hidden p-2 -ml-2 rounded-lg hover:bg-slate-100" onclick="openDrawer()" aria-label="Menu"><span id="menuIc"></span></button>
+        <h1 id="title" class="font-semibold text-lg truncate"></h1>
+        <div class="ml-auto flex items-center gap-2">
+          <a href="#assistant" id="repchip" class="hidden md:inline-flex items-center gap-1.5 chip bg-emerald-50 text-emerald-700 border border-emerald-200 !py-1"></a>
+          <label class="hidden sm:block text-xs text-slate-500">User</label>
+          <select id="usersel" onchange="setUser(this.value)" class="inp !w-auto !py-1.5 text-sm max-w-[170px]"></select>
+        </div>
+      </div>
+      <div id="rolebar"></div>
+    </header>
+    <main id="page" class="p-4 lg:p-6 pb-28 lg:pb-10 max-w-7xl mx-auto"></main>
+  </div>
+</div>
+
+<nav id="bottomnav" class="lg:hidden fixed bottom-0 inset-x-0 z-20 bg-white border-t border-slate-200 grid grid-cols-5 pb-[env(safe-area-inset-bottom)]"></nav>
+<div id="modal"></div>
+<div id="toast" class="fixed z-[60] left-1/2 -translate-x-1/2 bottom-24 lg:bottom-6 hidden"></div>
+<div id="printArea"></div>
+
+<script>
+/* =========================================================
+   Marble & Granite Factory ERP - demo (all data stays in this browser)
+   ========================================================= */
+const KEY = 'mg_erp_demo_v1';
+let S = null;           // whole state
+let draft = null;       // bill being written
+const PENDING = {};     // AI actions waiting for "yes"
+const AFTER = {};       // run after a page renders
+const ui = { salesPeriod:'month', salesMethod:'all', expPeriod:'month', expKind:'all', labTab:'att', attDate:null,
+             salPeriod:'week', accTab:'cash', accPeriod:'month', repPeriod:'today', custQ:'', ordTab:'open', sf:{} };
+
+/* ---------- small helpers ---------- */
+const $ = s => document.querySelector(s);
+const uid = () => Math.random().toString(36).slice(2, 9);
+const r2 = n => Math.round((n || 0) * 100) / 100;
+const z = n => String(n).padStart(2, '0');
+const ymd = d => d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate());
+const today = () => ymd(new Date());
+const addDays = (s, n) => { const d = new Date(s + 'T00:00:00'); d.setDate(d.getDate() + n); return ymd(d); };
+const lastDay = s => { const d = new Date(s + 'T00:00:00'); return ymd(new Date(d.getFullYear(), d.getMonth() + 1, 0)); };
+const rs = n => 'Rs ' + Math.round(n || 0).toLocaleString('en-PK');
+const num = n => r2(n).toLocaleString('en-PK');
+const sum = (a, k) => a.reduce((t, x) => t + (+x[k] || 0), 0);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const fdate = s => new Date(s + 'T00:00:00').toLocaleDateString('en-GB', { day:'numeric', month:'short' });
+const longDate = s => new Date(s + 'T00:00:00').toLocaleDateString('en-GB', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
+const dayName = s => new Date(s + 'T00:00:00').toLocaleDateString('en-GB', { weekday:'short' });
+const clock = t => new Date(t).toLocaleTimeString('en-US', { hour:'numeric', minute:'2-digit' });
+const short = v => v >= 100000 ? (v / 100000).toFixed(1) + 'L' : v >= 1000 ? Math.round(v / 1000) + 'k' : String(Math.round(v));
+const ftin = x => { x = +x || 0; const f = Math.floor(x / 12), i = r2(x - f * 12); return f + "' " + i + '"'; };
+const roundUp = (v, step) => (+v > 0 ? Math.ceil(+v / step - 1e-9) * step : 0);
+const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+const me = () => S.users.find(u => u.id === S.me) || S.users[0];
+const canEdit = () => me().role === 'entry';
+function need() { if (!canEdit()) { toast('View-only user: only the 2 entry users can add or change data.'); return false; } return true; }
+
+const cust = id => S.customers.find(c => c.id === id) || { name:'-', sites:[] };
+const siteOf = (cid, sid) => (cust(cid).sites || []).find(s => s.id === sid);
+const prod = id => S.products.find(p => p.id === id) || { name:'-', rate:0, cost:0 };
+const supp = id => S.suppliers.find(s => s.id === id) || { name:'-' };
+const lab = id => S.labour.find(l => l.id === id) || { name:'-' };
+
+/* ---------- icons (simple line icons) ---------- */
+const P = {
+  home:'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10', plus:'M12 5v14M5 12h14',
+  receipt:'M6 3h12v18l-3-2-3 2-3-2-3 2V3zM9 8h6M9 12h6', users:'M16 19v-1a4 4 0 00-4-4H7a4 4 0 00-4 4v1M9.5 10a3 3 0 100-6 3 3 0 000 6zM21 19v-1a4 4 0 00-3-3.87M16 4.13a3 3 0 010 5.74',
+  box:'M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8M12 13v8', truck:'M3 6h11v10H3zM14 10h4l3 3v3h-7M7 19a2 2 0 100-4 2 2 0 000 4zM17 19a2 2 0 100-4 2 2 0 000 4z',
+  worker:'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21v-1a6 6 0 016-6h4a6 6 0 016 6v1', wallet:'M3 7h18v12H3zM3 7l2-3h12l2 3M16 13h2',
+  clip:'M9 4h6v3H9zM7 5H5v16h14V5h-2M9 12h6M9 16h4', bank:'M3 10l9-6 9 6M5 10v8M9 10v8M15 10v8M19 10v8M3 20h18',
+  chart:'M4 20V10M10 20V4M16 20v-7M22 20H2', chat:'M4 5h16v11H8l-4 4V5zM8 9h8M8 12h5',
+  cog:'M12 15a3 3 0 100-6 3 3 0 000 6zM12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1',
+  calc:'M6 3h12v18H6zM9 7h6M9 11h.01M12 11h.01M15 11h.01M9 14.5h.01M12 14.5h.01M15 14.5h.01M9 18h.01M12 18h.01M15 18h.01',
+  mic:'M12 15a3 3 0 003-3V6a3 3 0 10-6 0v6a3 3 0 003 3zM19 11a7 7 0 01-14 0M12 18v3', print:'M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z',
+  send:'M4 12l16-8-6 16-3-7-7-1z', bolt:'M13 3L4 14h7l-1 7 9-11h-7l1-7z', alert:'M12 9v4M12 17h.01M10.3 3.9L2 18a2 2 0 001.7 3h16.6a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z',
+  menu:'M4 6h16M4 12h16M4 18h16', x:'M6 6l12 12M18 6L6 18', check:'M5 13l4 4L19 7', trash:'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
+  clock:'M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2', back:'M15 18l-6-6 6-6', more:'M5 12h.01M12 12h.01M19 12h.01', money:'M3 6h18v12H3zM12 15a3 3 0 100-6 3 3 0 000 6zM6 9v.01M18 15v.01'
+};
+const ic = (n, c = 'w-5 h-5') => `<svg class="${c} shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="${P[n] || ''}"/></svg>`;
+
+/* ---------- core calculations ---------- */
+function calcItem(it) {
+  if (it.direct) { it.sqft = r2(+it.sqft || 0); it.asq = it.sqft; it.bl = 0; it.bw = 0; }
+  else {
+    const st = S.settings.round || 3, q = +it.qty || 0;
+    it.bl = roundUp(it.al, st); it.bw = roundUp(it.aw, st);
+    it.asq = r2((+it.al || 0) * (+it.aw || 0) / 144 * q);
+    it.sqft = r2(it.bl * it.bw / 144 * q);
+  }
+  it.amount = Math.round(it.sqft * (+it.rate || 0));
+  return it;
+}
+function stockOf(pid) {
+  let s = prod(pid).opening || 0;
+  S.purchases.forEach(x => { if (x.productId === pid) s += x.sqft; });
+  S.sales.forEach(b => b.items.forEach(i => { if (i.productId === pid) s -= i.sqft; }));
+  return r2(s);
+}
+const lowStock = () => S.products.filter(p => stockOf(p.id) < p.min);
+
+function custEntries(cid, sid) {
+  const e = [];
+  S.sales.filter(b => b.customerId === cid && (!sid || b.siteId === sid)).forEach(b => {
+    const st = siteOf(cid, b.siteId);
+    e.push({ date:b.date, desc:`Bill #${b.no}` + (st ? ' - ' + st.name : '') + ` (${num(b.items.reduce((a, i) => a + i.sqft, 0))} sq ft)`, dr:b.total, cr:0 });
+    if (b.paid > 0) e.push({ date:b.date, desc:`Paid with bill #${b.no} (${b.payAcc === 'bank' ? 'Bank' : 'Cash'})`, dr:0, cr:b.paid });
+  });
+  S.receipts.filter(r => r.customerId === cid && (!sid || r.siteId === sid)).forEach(r => {
+    const st = siteOf(cid, r.siteId);
+    e.push({ date:r.date, desc:'Payment received (' + (r.acc === 'bank' ? 'Bank' : 'Cash') + ')' + (st ? ' - ' + st.name : '') + (r.note ? ' - ' + r.note : ''), dr:0, cr:r.amount });
+  });
+  e.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+  let bal = 0; e.forEach(x => { bal += x.dr - x.cr; x.bal = bal; });
+  return e;
+}
+const custBal = (cid, sid) => { const e = custEntries(cid, sid); return e.length ? e[e.length - 1].bal : 0; };
+const totalOut = () => S.customers.reduce((a, c) => a + Math.max(0, custBal(c.id)), 0);
+
+function supEntries(sid) {
+  const e = [];
+  S.purchases.filter(p => p.supplierId === sid).forEach(p => {
+    e.push({ date:p.date, desc:`${prod(p.productId).name} - ${num(p.sqft)} sq ft @ ${rs(p.rate)}`, cr:p.amount, dr:0 });
+    if (p.paid > 0) e.push({ date:p.date, desc:`Paid with purchase (${p.acc === 'bank' ? 'Bank' : 'Cash'})`, cr:0, dr:p.paid });
+  });
+  S.supPays.filter(p => p.supplierId === sid).forEach(p => e.push({ date:p.date, desc:'Payment made (' + (p.acc === 'bank' ? 'Bank' : 'Cash') + ')', cr:0, dr:p.amount }));
+  e.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+  let bal = 0; e.forEach(x => { bal += x.cr - x.dr; x.bal = bal; });
+  return e;
+}
+const supBal = sid => { const e = supEntries(sid); return e.length ? e[e.length - 1].bal : 0; };
+const totalPay = () => S.suppliers.reduce((a, s) => a + Math.max(0, supBal(s.id)), 0);
+
+function moves() {
+  const m = [], add = (date, acc, inn, out, desc) => { if (inn || out) m.push({ date, acc, inn, out, desc }); };
+  S.sales.forEach(b => add(b.date, b.payAcc, b.paid, 0, `Sale bill #${b.no} - ${cust(b.customerId).name}`));
+  S.receipts.forEach(r => add(r.date, r.acc, r.amount, 0, `Received from ${cust(r.customerId).name}`));
+  S.purchases.forEach(p => add(p.date, p.acc, 0, p.paid, `Purchase ${prod(p.productId).name} - ${supp(p.supplierId).name}`));
+  S.supPays.forEach(p => add(p.date, p.acc, 0, p.amount, `Paid to ${supp(p.supplierId).name}`));
+  S.expenses.forEach(x => add(x.date, x.acc, 0, x.amount, `${x.kind === 'home' ? 'Home' : 'Factory'} expense - ${x.cat}${x.note ? ' (' + x.note + ')' : ''}`));
+  S.advances.forEach(a => add(a.date, 'cash', 0, a.amount, `Advance to ${lab(a.labourId).name}`));
+  S.salaries.forEach(a => add(a.date, 'cash', 0, a.amount, `Salary paid to ${lab(a.labourId).name} (${a.period})`));
+  S.transfers.forEach(t => { add(t.date, t.from, 0, t.amount, `Moved to ${t.to === 'bank' ? 'Bank' : 'Cash'}`); add(t.date, t.to, t.amount, 0, `Moved from ${t.from === 'bank' ? 'Bank' : 'Cash'}`); });
+  return m.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+}
+function accBal(acc, upto) {
+  let b = S.settings[acc + 'Open'] || 0;
+  moves().forEach(x => { if (x.acc === acc && (!upto || x.date <= upto)) b += x.inn - x.out; });
+  return b;
+}
+
+function periodRange(key) {
+  const t = today(), d = new Date(t + 'T00:00:00'), dow = (d.getDay() + 6) % 7;
+  if (key === 'today') return [t, t, 'Today'];
+  if (key === 'yesterday') { const y = addDays(t, -1); return [y, y, 'Yesterday']; }
+  if (key === 'week') { const s = addDays(t, -dow); return [s, addDays(s, 6), 'This week']; }
+  if (key === 'lastweek') { const s = addDays(t, -dow - 7); return [s, addDays(s, 6), 'Last week']; }
+  if (key === 'lastmonth') { const s = ymd(new Date(d.getFullYear(), d.getMonth() - 1, 1)); return [s, lastDay(s), 'Last month']; }
+  return [t.slice(0, 8) + '01', lastDay(t), 'This month'];
+}
+function periodSel(cur, k, opts = ['today', 'yesterday', 'week', 'lastweek', 'month', 'lastmonth']) {
+  const L = { today:'Today', yesterday:'Yesterday', week:'This week', lastweek:'Last week', month:'This month', lastmonth:'Last month' };
+  return `<select class="inp !w-auto" onchange="setUI('${k}',this.value)">${opts.map(o => `<option value="${o}" ${o === cur ? 'selected' : ''}>${L[o]}</option>`).join('')}</select>`;
+}
+
+function wages(l, from, to) {
+  let p = 0, h = 0, a = 0;
+  Object.entries(S.att).forEach(([dt, m]) => { if (dt >= from && dt <= to) { const v = m[l.id]; if (v === 'P') p++; else if (v === 'H') h++; else if (v === 'A') a++; } });
+  const perDay = l.type === 'monthly' ? l.rate / 26 : l.rate;
+  const earned = Math.round(perDay * (p + h / 2));
+  const adv = sum(S.advances.filter(x => x.labourId === l.id && x.date >= from && x.date <= to), 'amount');
+  const paid = sum(S.salaries.filter(x => x.labourId === l.id && x.date >= from && x.date <= to), 'amount');
+  return { p, h, a, earned, adv, paid, due: earned - adv - paid };
+}
+
+function stats(from, to) {
+  const R = d => d >= from && d <= to, bills = S.sales.filter(b => R(b.date));
+  const o = { bills:bills.length, sqft:0, total:0, cashSale:0, bankSale:0, credit:0, cashIn:0, bankIn:0, received:0, fexp:0, hexp:0, purch:0, salary:0, adv:0, cost:0, delivery:0, discount:0, byProd:{}, byCat:{}, byCust:{} };
+  bills.forEach(b => {
+    o.total += b.total; o.delivery += b.delivery || 0; o.discount += b.discount || 0;
+    o.byCust[b.customerId] = (o.byCust[b.customerId] || 0) + b.total;
+    b.items.forEach(i => {
+      o.sqft += i.sqft; o.cost += i.sqft * (prod(i.productId).cost || 0);
+      const k = i.productId; o.byProd[k] = o.byProd[k] || { sqft:0, amount:0 }; o.byProd[k].sqft += i.sqft; o.byProd[k].amount += i.amount;
+    });
+    if (b.method === 'cash') o.cashSale += b.total; else if (b.method === 'bank') o.bankSale += b.total; else o.credit += b.total - b.paid;
+    if (b.payAcc === 'bank') o.bankIn += b.paid; else o.cashIn += b.paid;
+  });
+  S.receipts.filter(r => R(r.date)).forEach(r => { o.received += r.amount; if (r.acc === 'bank') o.bankIn += r.amount; else o.cashIn += r.amount; });
+  S.expenses.filter(x => R(x.date)).forEach(x => { if (x.kind === 'home') o.hexp += x.amount; else o.fexp += x.amount; const k = (x.kind === 'home' ? 'Home: ' : 'Factory: ') + x.cat; o.byCat[k] = (o.byCat[k] || 0) + x.amount; });
+  S.purchases.filter(p => R(p.date)).forEach(p => o.purch += p.amount);
+  S.salaries.filter(p => R(p.date)).forEach(p => o.salary += p.amount);
+  S.advances.filter(p => R(p.date)).forEach(p => o.adv += p.amount);
+  o.sqft = r2(o.sqft);
+  return o;
+}
+
+/* ---------- saving (every save does the follow-up work by itself) ---------- */
+function log(text) { S.log.unshift({ t:Date.now(), text, by:me().name }); S.log = S.log.slice(0, 200); }
+function stockAlerts(pids) {
+  const out = [];
+  if (!S.settings.auto.lowStock) return out;
+  [...new Set(pids)].forEach(pid => { const p = prod(pid), s = stockOf(pid); if (s < p.min) { const t = `Low stock alert: ${p.name} is down to ${num(s)} sq ft (minimum ${num(p.min)})`; out.push(t); log(t); } });
+  return out;
+}
+function saveSale(b) {
+  b.id = uid(); b.no = S.nextBill++; b.by = me().name; b.status = 'Pending'; S.sales.push(b);
+  const c = cust(b.customerId), st = siteOf(b.customerId, b.siteId), sq = r2(b.items.reduce((a, i) => a + i.sqft, 0)), due = b.total - b.paid;
+  const steps = [
+    `Bill #${b.no} made for ${c.name}${st ? ' (' + st.name + ')' : ''} - ${rs(b.total)}`,
+    `${c.name} ledger updated${due > 0 ? ' - ' + rs(due) + ' added to udhaar' : ' - fully paid'}${st ? ', site account updated' : ''}`,
+    `${num(sq)} sq ft taken out of stock`,
+    b.paid > 0 ? `${rs(b.paid)} added to the ${b.payAcc === 'bank' ? 'Bank' : 'Cash'} book` : null,
+    S.settings.auto.orderSheet ? `Labour order sheet #${b.no} ready to print` : null
+  ].filter(Boolean);
+  log(steps.join(' > '));
+  steps.push(...stockAlerts(b.items.map(i => i.productId)));
+  save(); return steps;
+}
+function saveReceipt(r) {
+  r.id = uid(); S.receipts.push(r); const c = cust(r.customerId);
+  const steps = [`${rs(r.amount)} received from ${c.name}`, `${c.name} ledger updated - balance now ${rs(custBal(c.id))}`, `Added to the ${r.acc === 'bank' ? 'Bank' : 'Cash'} book`];
+  log(steps.join(' > ')); save(); return steps;
+}
+function savePurchase(p) {
+  p.id = uid(); S.purchases.push(p);
+  const steps = [`${num(p.sqft)} sq ft ${prod(p.productId).name} added to stock (now ${num(stockOf(p.productId))} sq ft)`, `${supp(p.supplierId).name} account updated - we owe ${rs(supBal(p.supplierId))}`];
+  if (p.paid > 0) steps.push(`${rs(p.paid)} paid from ${p.acc === 'bank' ? 'Bank' : 'Cash'}`);
+  log(steps.join(' > ')); save(); return steps;
+}
+function saveSupPay(p) {
+  p.id = uid(); S.supPays.push(p);
+  const steps = [`${rs(p.amount)} paid to ${supp(p.supplierId).name} from ${p.acc === 'bank' ? 'Bank' : 'Cash'}`, `Supplier balance now ${rs(supBal(p.supplierId))}`];
+  log(steps.join(' > ')); save(); return steps;
+}
+function saveExpense(x) {
+  x.id = uid(); S.expenses.push(x);
+  const steps = [`${x.kind === 'home' ? 'Home' : 'Factory'} expense saved: ${x.cat} ${rs(x.amount)}`, `Paid from ${x.acc === 'bank' ? 'Bank' : 'Cash'} - balance now ${rs(accBal(x.acc))}`];
+  log(steps.join(' > ')); save(); return steps;
+}
+function saveAdvance(a) {
+  a.id = uid(); S.advances.push(a);
+  const steps = [`Advance ${rs(a.amount)} given to ${lab(a.labourId).name}`, 'Will be cut from salary by itself', 'Cash book updated'];
+  log(steps.join(' > ')); save(); return steps;
+}
+function saveAttendance(d, map) {
+  S.att[d] = Object.assign(S.att[d] || {}, map);
+  const m = S.att[d], v = Object.values(m);
+  const steps = [`Attendance for ${fdate(d)}: ${v.filter(x => x === 'P').length} present, ${v.filter(x => x === 'H').length} half day, ${v.filter(x => x === 'A').length} absent`, 'Salaries worked out again by themselves'];
+  log(steps.join(' > ')); save(); return steps;
+}
+
+/* ---------- UI shell ---------- */
+const NAV = [
+  ['dashboard', 'Dashboard', 'home'], ['sale', 'New Sale / Bill', 'plus'], ['sales', 'Sales List', 'receipt'],
+  ['customers', 'Customers & Sites', 'users'], ['orders', 'Labour Order Sheets', 'clip'], ['stock', 'Stock & Purchase', 'box'],
+  ['suppliers', 'Suppliers', 'truck'], ['labour', 'Labour & Salary', 'worker'], ['expenses', 'Expenses', 'wallet'],
+  ['accounts', 'Cash & Bank', 'bank'], ['reports', 'Reports', 'chart'], ['calc', 'Size Calculator', 'calc'],
+  ['assistant', 'AI Agent & WhatsApp', 'chat'], ['settings', 'Users & Settings', 'cog']
+];
+const TITLES = Object.fromEntries(NAV.map(n => [n[0], n[1]]));
+TITLES.customer = 'Customer Ledger'; TITLES.supplier = 'Supplier Account';
+
+function renderNav(cur) {
+  const active = cur === 'customer' ? 'customers' : cur === 'supplier' ? 'suppliers' : cur;
+  $('#navlist').innerHTML = NAV.map(([k, l, i], idx) =>
+    (idx === 3 ? '<div class="pt-3 pb-1 px-3 text-[10px] uppercase tracking-wider text-slate-500">Accounts & stock</div>' : '') +
+    (idx === 11 ? '<div class="pt-3 pb-1 px-3 text-[10px] uppercase tracking-wider text-slate-500">Tools</div>' : '') +
+    `<a href="#${k}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm ${k === active ? 'bg-white/10 text-white font-medium' : 'text-slate-300 hover:bg-white/5 hover:text-white'}">${ic(i)}<span>${l}</span>${k === 'assistant' ? '<span class="ml-auto chip bg-emerald-500/20 text-emerald-300 !text-[10px]">AI</span>' : ''}</a>`).join('');
+  const B = [['dashboard', 'Home', 'home'], ['sale', 'New bill', 'plus'], ['customers', 'Customers', 'users'], ['assistant', 'AI Agent', 'chat']];
+  $('#bottomnav').innerHTML = B.map(([k, l, i]) => `<a href="#${k}" class="flex flex-col items-center gap-0.5 py-2 text-[11px] ${k === active ? 'text-emerald-600 font-semibold' : 'text-slate-500'}">${ic(i)}${l}</a>`).join('') +
+    `<button onclick="openDrawer()" class="flex flex-col items-center gap-0.5 py-2 text-[11px] text-slate-500">${ic('menu')}More</button>`;
+}
+function openDrawer() { $('#sidebar').classList.remove('-translate-x-full'); $('#overlay').classList.remove('hidden'); }
+function closeDrawer() { $('#sidebar').classList.add('-translate-x-full'); $('#overlay').classList.add('hidden'); }
+
+function renderHeader() {
+  $('#fname').textContent = S.settings.name;
+  $('#usersel').innerHTML = S.users.map(u => `<option value="${u.id}" ${u.id === S.me ? 'selected' : ''}>${esc(u.name)}${u.role === 'entry' ? '' : ' (view)'}</option>`).join('');
+  $('#rolebar').innerHTML = canEdit() ? '' :
+    `<div class="bg-amber-50 border-t border-amber-200 text-amber-800 text-xs sm:text-sm px-4 lg:px-6 py-2">Logged in as <b>${esc(me().name)}</b> - view only. You can see every report, but only the 2 entry users can add or change entries.</div>`;
+  document.body.classList.toggle('viewonly', !canEdit());
+  updateChip();
+}
+function updateChip() {
+  if (!S) return;
+  const el = $('#repchip'); if (!el) return;
+  if (!S.settings.auto.report) { el.innerHTML = ic('clock', 'w-3.5 h-3.5') + 'Daily report off'; return; }
+  const [h, m] = S.settings.reportTime.split(':').map(Number);
+  const now = new Date(), at = new Date(); at.setHours(h, m, 0, 0);
+  if (S.lastReport === today()) { el.innerHTML = ic('check', 'w-3.5 h-3.5') + 'Today\'s WhatsApp report sent'; return; }
+  const mins = Math.max(0, Math.round((at - now) / 60000));
+  el.innerHTML = ic('clock', 'w-3.5 h-3.5') + `WhatsApp report at ${clock(at)} · in ${Math.floor(mins / 60)}h ${mins % 60}m`;
+}
+function setUser(id) { S.me = id; save(); render(true); toast(`Now using: ${me().name} (${canEdit() ? 'can enter data' : 'view only'})`); }
+function setUI(k, v) { ui[k] = v; refresh(); }
+
+function render(keepScroll) {
+  const [name, arg] = (location.hash.slice(1) || 'dashboard').split('/');
+  const fn = PAGES[name] || PAGES.dashboard, key = PAGES[name] ? name : 'dashboard';
+  $('#title').textContent = TITLES[key] || '';
+  $('#page').innerHTML = fn(arg);
+  renderNav(key); renderHeader();
+  if (AFTER[key]) AFTER[key](arg);
+  closeDrawer();
+  if (!keepScroll) window.scrollTo(0, 0);
+}
+const refresh = () => render(true);
+window.addEventListener('hashchange', () => render(false));
+
+function toast(msg) {
+  const t = $('#toast'); t.innerHTML = `<div class="bg-slate-900 text-white text-sm rounded-xl px-4 py-3 shadow-xl max-w-[90vw]">${esc(msg)}</div>`;
+  t.classList.remove('hidden'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.add('hidden'), 3200);
+}
+function modal(title, body, footer, wide) {
+  $('#modal').innerHTML = `<div class="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center sm:p-4" onclick="if(event.target===this)closeModal()">
+    <div class="bg-white w-full ${wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'} rounded-t-2xl sm:rounded-2xl shadow-xl max-h-[92vh] flex flex-col">
+      <div class="flex items-center justify-between px-5 py-4 border-b"><h3 class="font-semibold text-lg">${title}</h3><button onclick="closeModal()" class="p-1 text-slate-500 hover:text-slate-800">${ic('x')}</button></div>
+      <div class="p-5 overflow-y-auto space-y-4">${body}</div>
+      ${footer ? `<div class="px-5 py-4 border-t flex flex-wrap gap-2 justify-end">${footer}</div>` : ''}
+    </div></div>`;
+}
+function closeModal() { $('#modal').innerHTML = ''; }
+const fld = (label, input, cls = '') => `<div class="${cls}"><label class="lbl">${label}</label>${input}</div>`;
+const val = id => { const e = document.getElementById(id); return e ? e.value : ''; };
+function showDone(title, steps, buttons) {
+  modal(title, `<div class="rounded-xl bg-emerald-50 border border-emerald-200 p-4">
+      <div class="text-sm font-semibold text-emerald-800 mb-2 flex items-center gap-2">${ic('bolt', 'w-4 h-4')}Done by itself</div>
+      <ul class="space-y-1.5 text-sm">${steps.map(s => `<li class="flex gap-2 ${/^Low stock/.test(s) ? 'text-rose-700' : 'text-emerald-900'}">${ic(/^Low stock/.test(s) ? 'alert' : 'check', 'w-4 h-4 mt-0.5')}<span>${esc(s)}</span></li>`).join('')}</ul></div>`,
+    (buttons || []).join('') || `<button class="btn-p" onclick="closeModal()">OK</button>`);
+}
+const acctToggle = (id, cur = 'cash') => `<select id="${id}" class="inp"><option value="cash" ${cur === 'cash' ? 'selected' : ''}>Cash (galla)</option><option value="bank" ${cur === 'bank' ? 'selected' : ''}>Bank</option></select>`;
+const kpi = (label, value, sub, color) => {
+  const C = { emerald:'text-emerald-600', sky:'text-sky-600', amber:'text-amber-600', rose:'text-rose-600', slate:'text-slate-900' };
+  return `<div class="card p-4"><div class="text-xs text-slate-500">${label}</div><div class="text-xl lg:text-2xl font-bold mt-1 ${C[color] || ''}">${value}</div><div class="text-xs text-slate-500 mt-1 truncate">${sub || '&nbsp;'}</div></div>`;
+};
+const STATUS_C = { Pending:'bg-slate-100 text-slate-700', Cutting:'bg-amber-100 text-amber-800', Ready:'bg-sky-100 text-sky-800', Delivered:'bg-emerald-100 text-emerald-800' };
+const METHOD_C = { cash:'bg-emerald-50 text-emerald-700', credit:'bg-amber-50 text-amber-700', bank:'bg-sky-50 text-sky-700' };
+const METHOD_L = { cash:'Cash', credit:'Udhaar', bank:'Bank' };
+
+/* =========================================================
+   PAGES
+   ========================================================= */
+
+/* ---------- Dashboard ---------- */
+function pgDash() {
+  const t = today(), st = stats(t, t), low = lowStock(), marked = Object.keys(S.att[t] || {}).length;
+  const open = S.sales.filter(b => b.status !== 'Delivered');
+  const days = [...Array(7)].map((_, i) => { const d = addDays(t, i - 6); return { d, v: stats(d, d).total }; });
+  const mx = Math.max(1, ...days.map(x => x.v));
+  const top = S.customers.map(c => ({ c, b: custBal(c.id) })).filter(x => x.b > 0).sort((a, b) => b.b - a.b);
+  const att = [];
+  if (marked < S.labour.length) att.push({ c:'amber', t:`Labour attendance not complete today (${marked} of ${S.labour.length})`, b:`<button class="btn !py-1 text-xs edit-only" onclick="allPresent()">All present</button>` });
+  low.forEach(p => att.push({ c:'rose', t:`Low stock: ${p.name} - ${num(stockOf(p.id))} sq ft left`, b:`<button class="btn !py-1 text-xs edit-only" onclick="openPurchase('${p.id}')">Buy</button>` }));
+  if (open.length) att.push({ c:'sky', t:`${open.length} orders at the factory not delivered yet`, b:`<a href="#orders" class="btn !py-1 text-xs">Open</a>` });
+  top.slice(0, 3).forEach(x => att.push({ c:'amber', t:`${x.c.name} owes ${rs(x.b)}`, b:`<button class="btn !py-1 text-xs" onclick="remind('${x.c.id}')">Remind</button>` }));
+  const dot = { amber:'bg-amber-500', rose:'bg-rose-500', sky:'bg-sky-500' };
+  const todays = S.sales.filter(b => b.date === t).slice().reverse();
+  return `
+  <div class="flex flex-wrap items-end justify-between gap-3 mb-5">
+    <div><div class="text-sm text-slate-500">${longDate(t)}</div><h2 class="text-2xl font-bold">Assalam o Alaikum, ${esc(me().name)}</h2></div>
+    <div class="flex flex-wrap gap-2">
+      <a href="#sale" class="btn-p edit-only">${ic('plus', 'w-4 h-4')}New bill</a>
+      <button class="btn edit-only" onclick="openReceipt()">${ic('money', 'w-4 h-4')}Receive payment</button>
+      <button class="btn edit-only" onclick="openExpense('factory')">${ic('wallet', 'w-4 h-4')}Add expense</button>
+      <a href="#assistant" class="btn">${ic('mic', 'w-4 h-4')}Speak / WhatsApp entry</a>
+    </div>
+  </div>
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+    ${kpi("Today's sales", rs(st.total), `${st.bills} bills · ${num(st.sqft)} sq ft`, 'emerald')}
+    ${kpi('Money received today', rs(st.cashIn + st.bankIn), `Cash ${rs(st.cashIn)} · Bank ${rs(st.bankIn)}`, 'sky')}
+    ${kpi('Udhaar given today', rs(st.credit), 'added to customer ledgers', 'amber')}
+    ${kpi('Expenses today', rs(st.fexp + st.hexp), `Factory ${rs(st.fexp)} · Home ${rs(st.hexp)}`, 'rose')}
+    ${kpi('Cash in hand (galla)', rs(accBal('cash')), 'updates by itself', 'slate')}
+    ${kpi('Bank balance', rs(accBal('bank')), 'updates by itself', 'slate')}
+    ${kpi('Customers owe us', rs(totalOut()), `${top.length} customers with balance`, 'amber')}
+    ${kpi('We owe suppliers', rs(totalPay()), `${S.suppliers.filter(s => supBal(s.id) > 0).length} suppliers`, 'rose')}
+  </div>
+  <div class="grid lg:grid-cols-3 gap-4 mb-4">
+    <div class="card p-5 lg:col-span-2">
+      <div class="flex items-center justify-between mb-4"><h3 class="font-semibold">Sales - last 7 days</h3><a href="#reports" class="text-sm text-emerald-700 font-medium">Full report</a></div>
+      <div class="flex items-end gap-2 h-52">${days.map(x => `<div class="flex-1 flex flex-col items-center justify-end gap-1 h-full"><div class="text-[10px] text-slate-500">${short(x.v)}</div><div class="w-full rounded-t-md ${x.d === t ? 'bg-emerald-500' : 'bg-slate-300'}" style="height:${Math.max(3, x.v / mx * 160)}px"></div><div class="text-xs ${x.d === t ? 'font-semibold text-emerald-700' : 'text-slate-500'}">${x.d === t ? 'Today' : dayName(x.d)}</div></div>`).join('')}</div>
+    </div>
+    <div class="card p-5">
+      <h3 class="font-semibold mb-1">Needs attention</h3><p class="text-xs text-slate-500 mb-3">The system checks these by itself.</p>
+      <div class="space-y-2">${att.length ? att.map(a => `<div class="flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2"><span class="w-2 h-2 rounded-full ${dot[a.c]} shrink-0"></span><span class="text-sm flex-1">${esc(a.t)}</span>${a.b}</div>`).join('') : '<div class="text-sm text-slate-500">All clear.</div>'}</div>
+    </div>
+  </div>
+  <div class="grid lg:grid-cols-3 gap-4">
+    <div class="card lg:col-span-2 overflow-hidden">
+      <div class="flex items-center justify-between p-5 pb-3"><h3 class="font-semibold">Today's bills</h3><a href="#sales" class="text-sm text-emerald-700 font-medium">All sales</a></div>
+      <div class="overflow-x-auto"><table class="w-full"><thead><tr><th class="th">Bill</th><th class="th">Customer / site</th><th class="th text-right">Sq ft</th><th class="th text-right">Total</th><th class="th">Payment</th><th class="th">Order</th></tr></thead><tbody>
+      ${todays.length ? todays.map(b => saleRow(b, true)).join('') : '<tr><td class="td text-slate-500" colspan="6">No bills yet today. Press "New bill" or just say it to the AI agent.</td></tr>'}
+      </tbody></table></div>
+    </div>
+    <div class="card p-5">
+      <div class="flex items-center gap-2 mb-1">${ic('bolt', 'w-4 h-4 text-emerald-600')}<h3 class="font-semibold">Done by itself</h3></div>
+      <p class="text-xs text-slate-500 mb-3">Every entry updates ledgers, stock, cash and order sheets on its own.</p>
+      <div class="space-y-3 max-h-80 overflow-y-auto pr-1">${S.log.slice(0, 12).map(l => `<div class="text-sm border-l-2 border-emerald-400 pl-3"><div class="text-[11px] text-slate-400">${new Date(l.t).toLocaleDateString('en-GB', { day:'numeric', month:'short' })} ${clock(l.t)} · ${esc(l.by || '')}</div><div class="text-slate-700">${esc(l.text)}</div></div>`).join('')}</div>
+    </div>
+  </div>`;
+}
+function saleRow(b, compact) {
+  const c = cust(b.customerId), st = siteOf(b.customerId, b.siteId), sq = r2(b.items.reduce((a, i) => a + i.sqft, 0)), due = b.total - b.paid;
+  return `<tr class="hover:bg-slate-50">
+    <td class="td font-medium whitespace-nowrap">#${b.no}${compact ? '' : `<div class="text-xs text-slate-500 font-normal">${fdate(b.date)}</div>`}</td>
+    <td class="td"><a href="#customer/${c.id}" class="font-medium hover:text-emerald-700">${esc(c.name)}</a>${st ? `<div class="text-xs text-slate-500">${esc(st.name)}</div>` : ''}</td>
+    <td class="td text-right whitespace-nowrap">${num(sq)}</td>
+    <td class="td text-right whitespace-nowrap font-semibold">${rs(b.total)}${due > 0 ? `<div class="text-xs text-amber-700 font-normal">due ${rs(due)}</div>` : ''}</td>
+    <td class="td"><span class="chip ${METHOD_C[b.method]}">${METHOD_L[b.method]}</span></td>
+    <td class="td">${compact ? `<span class="chip ${STATUS_C[b.status]}">${b.status}</span>` :
+      `<select class="inp !py-1 !w-auto text-xs edit-only" onchange="setStatus('${b.id}',this.value)">${['Pending', 'Cutting', 'Ready', 'Delivered'].map(s => `<option ${s === b.status ? 'selected' : ''}>${s}</option>`).join('')}</select>`}</td>
+    ${compact ? '' : `<td class="td whitespace-nowrap"><button class="text-slate-500 hover:text-slate-900 p-1" title="Print bill" onclick="printBill('${b.id}')">${ic('print', 'w-4 h-4')}</button><button class="text-slate-500 hover:text-slate-900 p-1" title="Labour sheet" onclick="printOrder('${b.id}')">${ic('clip', 'w-4 h-4')}</button><button class="text-slate-500 hover:text-emerald-700 p-1" title="Send on WhatsApp" onclick="waBill('${b.id}')">${ic('send', 'w-4 h-4')}</button></td>`}
+  </tr>`;
+}
+
+/* ---------- New sale / bill ---------- */
+function blankItem() { const p = S.products[0]; return { productId:p.id, al:'', aw:'', qty:1, rate:p.rate, finish:'Plain' }; }
+function newDraft() { draft = { date:today(), customerId:'', siteId:'', items:[blankItem()], delivery:0, disc:0, discType:'rs', method:'cash', paid:0, note:'' }; }
+function pgSale() {
+  if (!draft) newDraft();
+  return `
+  <div class="grid lg:grid-cols-3 gap-4">
+    <div class="lg:col-span-2 space-y-4">
+      <div class="card p-5">
+        <div class="grid sm:grid-cols-3 gap-3">
+          <div><label class="lbl">Customer</label><div class="flex gap-2">
+            <select id="sCust" class="inp" onchange="draftCust(this.value)"><option value="">Select customer...</option>${S.customers.map(c => `<option value="${c.id}" ${c.id === draft.customerId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
+            <button class="btn !px-2.5 edit-only" title="New customer" onclick="openCustomerForm(true)">${ic('plus', 'w-4 h-4')}</button></div></div>
+          <div><label class="lbl">House / site</label><div class="flex gap-2">
+            <select id="sSite" class="inp" onchange="draft.siteId=this.value"></select>
+            <button class="btn !px-2.5 edit-only" title="New site" onclick="openSiteForm(draft.customerId,true)">${ic('plus', 'w-4 h-4')}</button></div></div>
+          <div><label class="lbl">Date</label><input type="date" class="inp" value="${draft.date}" onchange="draft.date=this.value"></div>
+        </div>
+        <div id="custInfo" class="mt-3"></div>
+      </div>
+      <div class="card p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3"><h3 class="font-semibold">Stone & sizes</h3>
+          <span class="text-xs text-slate-500">Type the <b>actual size in inches</b>. Billing size is worked out by itself (rounded up to the next ${S.settings.round}").</span></div>
+        <div id="items" class="space-y-3" oninput="itemInput(event)" onchange="itemInput(event)"></div>
+        <button class="btn mt-3" onclick="addRow()">${ic('plus', 'w-4 h-4')}Add another piece / stone</button>
+      </div>
+    </div>
+    <div>
+      <div class="card p-5 lg:sticky lg:top-20 space-y-3">
+        <h3 class="font-semibold">Bill total</h3>
+        <div class="flex justify-between text-sm"><span>Stone amount</span><b id="tSub"></b></div>
+        <div><label class="lbl">Delivery charges</label><input id="tDel" type="number" inputmode="numeric" class="inp" value="${draft.delivery || ''}" placeholder="0" oninput="draft.delivery=+this.value||0;updateTotals()">
+          <div class="flex gap-1.5 mt-1.5">${[0, 1000, 1500, 2500, 4000].map(v => `<button class="chip bg-slate-100 text-slate-700 hover:bg-slate-200" onclick="draft.delivery=${v};document.getElementById('tDel').value=${v}||'';updateTotals()">${v ? short(v) : 'None'}</button>`).join('')}</div></div>
+        <div><label class="lbl">Discount</label><div class="flex gap-2"><input type="number" inputmode="numeric" class="inp" value="${draft.disc || ''}" placeholder="0" oninput="draft.disc=+this.value||0;updateTotals()">
+          <select class="inp !w-20" onchange="draft.discType=this.value;updateTotals()"><option value="rs" ${draft.discType === 'rs' ? 'selected' : ''}>Rs</option><option value="pc" ${draft.discType === 'pc' ? 'selected' : ''}>%</option></select></div>
+          <div id="tDiscRs" class="text-xs text-slate-500 mt-1"></div></div>
+        <div class="flex justify-between items-baseline border-t pt-3"><span class="font-medium">Total</span><b id="tTot" class="text-2xl text-emerald-700"></b></div>
+        <div><label class="lbl">Payment</label><div class="grid grid-cols-3 gap-2">
+          ${['cash', 'credit', 'bank'].map(m => `<button id="m_${m}" onclick="draft.method='${m}';updateTotals()" class="rounded-lg border px-2 py-2 text-sm font-medium">${m === 'credit' ? 'Udhaar' : METHOD_L[m]}</button>`).join('')}</div></div>
+        <div id="advBox" class="hidden"><label class="lbl">Advance paid now (cash)</label><input type="number" inputmode="numeric" class="inp" value="${draft.paid || ''}" placeholder="0" oninput="draft.paid=+this.value||0;updateTotals()"></div>
+        <div id="tBal" class="text-sm rounded-lg bg-slate-50 px-3 py-2"></div>
+        <button class="btn-p w-full !py-3 text-base edit-only" onclick="saveDraft()">${ic('check', 'w-5 h-5')}Save bill</button>
+        <p class="text-xs text-slate-500">When you save: customer ledger, site account, stock, cash/bank book and the labour order sheet all update by themselves.</p>
+      </div>
+    </div>
+  </div>`;
+}
+AFTER.sale = () => { fillSites(); renderItems(); updateTotals(); custInfo(); };
+function fillSites() {
+  const c = cust(draft.customerId);
+  $('#sSite').innerHTML = `<option value="">${draft.customerId ? 'General (no site)' : 'Select customer first'}</option>` + (c.sites || []).map(s => `<option value="${s.id}" ${s.id === draft.siteId ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
+}
+function draftCust(v) { draft.customerId = v; draft.siteId = ''; fillSites(); custInfo(); updateTotals(); }
+function custInfo() {
+  const el = $('#custInfo'); if (!el) return;
+  if (!draft.customerId) { el.innerHTML = ''; return; }
+  const c = cust(draft.customerId), b = custBal(c.id);
+  el.innerHTML = `<div class="flex flex-wrap gap-2 text-xs"><span class="chip bg-slate-100 text-slate-700">${esc(c.phone || 'no phone')}</span><span class="chip ${b > 0 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">Old balance ${rs(b)}</span><span class="chip bg-slate-100 text-slate-700">${(c.sites || []).length} sites</span></div>`;
+}
+function renderItems() {
+  $('#items').innerHTML = draft.items.map((it, i) => `
+  <div class="rounded-xl border border-slate-200 p-3">
+    <div class="grid grid-cols-2 md:grid-cols-12 gap-2 items-end">
+      <div class="col-span-2 md:col-span-4"><label class="lbl">Stone</label><select class="inp" data-i="${i}" data-f="productId">${S.products.map(p => `<option value="${p.id}" ${p.id === it.productId ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div>
+      <div class="md:col-span-2"><label class="lbl">Length (inch)</label><input class="inp" type="number" inputmode="decimal" data-i="${i}" data-f="al" value="${it.al}" placeholder="e.g. 47"></div>
+      <div class="md:col-span-2"><label class="lbl">Width (inch)</label><input class="inp" type="number" inputmode="decimal" data-i="${i}" data-f="aw" value="${it.aw}" placeholder="e.g. 23"></div>
+      <div class="md:col-span-1"><label class="lbl">Pieces</label><input class="inp" type="number" inputmode="numeric" data-i="${i}" data-f="qty" value="${it.qty}"></div>
+      <div class="md:col-span-2"><label class="lbl">Rate / sq ft</label><input id="rate${i}" class="inp" type="number" inputmode="numeric" data-i="${i}" data-f="rate" value="${it.rate}"></div>
+      <div class="col-span-2 md:col-span-1 flex justify-end"><button class="btn !px-2.5 text-rose-600" title="Remove" onclick="delRow(${i})" ${draft.items.length < 2 ? 'disabled' : ''}>${ic('trash', 'w-4 h-4')}</button></div>
+    </div>
+    <div class="mt-2 grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
+      <div class="rounded-lg bg-slate-50 px-2.5 py-1.5">Actual: <b id="ia${i}"></b></div>
+      <div class="rounded-lg bg-amber-50 px-2.5 py-1.5">Billing size: <b id="ib${i}"></b></div>
+      <div class="rounded-lg bg-amber-50 px-2.5 py-1.5">Billing: <b id="iq${i}"></b></div>
+      <div class="rounded-lg bg-emerald-50 px-2.5 py-1.5">Amount: <b id="im${i}"></b></div>
+    </div>
+    <div class="mt-2 flex flex-wrap items-center gap-2 text-xs"><span class="text-slate-500">Finishing for labour:</span>
+      <select class="inp !w-auto !py-1 text-xs" data-i="${i}" data-f="finish">${['Plain', 'Edge polish', 'Double edge', 'Groove cut', 'Round edge'].map(f => `<option ${f === it.finish ? 'selected' : ''}>${f}</option>`).join('')}</select>
+      <span id="is${i}" class="ml-auto"></span></div>
+  </div>`).join('');
+  draft.items.forEach((_, i) => rowOut(i));
+}
+function rowOut(i) {
+  const it = calcItem(draft.items[i]);
+  $('#ia' + i).textContent = `${it.al || 0} x ${it.aw || 0}" = ${num(it.asq)} sq ft`;
+  $('#ib' + i).textContent = `${it.bl} x ${it.bw}"`;
+  $('#iq' + i).textContent = `${num(it.sqft)} sq ft`;
+  $('#im' + i).textContent = rs(it.amount);
+  const stk = stockOf(it.productId), needSq = draft.items.filter(x => x.productId === it.productId).reduce((a, x) => a + (x.sqft || 0), 0);
+  $('#is' + i).innerHTML = needSq > stk ? `<span class="text-rose-600 font-medium">Only ${num(stk)} sq ft in stock</span>` : `<span class="text-slate-500">In stock: ${num(stk)} sq ft</span>`;
+}
+function itemInput(e) {
+  const el = e.target, i = +el.dataset.i, f = el.dataset.f;
+  if (!f || isNaN(i)) return;
+  const it = draft.items[i]; it[f] = el.value;
+  if (f === 'productId') { it.rate = prod(el.value).rate; $('#rate' + i).value = it.rate; }
+  draft.items.forEach((_, j) => rowOut(j)); updateTotals();
+}
+function addRow() { const last = draft.items[draft.items.length - 1]; const n = blankItem(); if (last) { n.productId = last.productId; n.rate = last.rate; n.finish = last.finish; } draft.items.push(n); renderItems(); updateTotals(); }
+function delRow(i) { draft.items.splice(i, 1); renderItems(); updateTotals(); }
+function draftTotals() {
+  const sub = draft.items.reduce((a, it) => a + calcItem(it).amount, 0), del = +draft.delivery || 0;
+  const disc = draft.discType === 'pc' ? Math.round(sub * (+draft.disc || 0) / 100) : (+draft.disc || 0);
+  const total = Math.max(0, sub + del - disc), paid = draft.method === 'credit' ? Math.min(+draft.paid || 0, total) : total;
+  return { sub, del, disc, total, paid };
+}
+function updateTotals() {
+  if (!$('#tSub')) return;
+  const T = draftTotals();
+  $('#tSub').textContent = rs(T.sub); $('#tTot').textContent = rs(T.total);
+  $('#tDiscRs').textContent = T.disc ? 'Discount: ' + rs(T.disc) : '';
+  const on = { cash:'bg-emerald-600 text-white border-emerald-600', credit:'bg-amber-500 text-white border-amber-500', bank:'bg-sky-600 text-white border-sky-600' };
+  ['cash', 'credit', 'bank'].forEach(m => { $('#m_' + m).className = 'rounded-lg border px-2 py-2 text-sm font-medium ' + (draft.method === m ? on[m] : 'bg-white text-slate-700 border-slate-300'); });
+  $('#advBox').classList.toggle('hidden', draft.method !== 'credit');
+  const old = draft.customerId ? custBal(draft.customerId) : 0;
+  $('#tBal').innerHTML = draft.customerId ? `Old balance <b>${rs(old)}</b> - after this bill <b class="${old + T.total - T.paid > 0 ? 'text-amber-700' : 'text-emerald-700'}">${rs(old + T.total - T.paid)}</b>` : '<span class="text-slate-500">Select a customer to see their balance.</span>';
+}
+function saveDraft() {
+  if (!need()) return;
+  if (!draft.customerId) return toast('Please select a customer (or Walk-in Customer).');
+  const items = draft.items.map(it => calcItem({ ...it })).filter(it => it.sqft > 0);
+  if (!items.length) return toast('Type at least one size (length and width).');
+  const T = draftTotals();
+  const b = { date:draft.date, customerId:draft.customerId, siteId:draft.siteId,
+    items: items.map(it => ({ productId:it.productId, al:+it.al, aw:+it.aw, qty:+it.qty, bl:it.bl, bw:it.bw, asq:it.asq, sqft:it.sqft, rate:+it.rate, amount:it.amount, finish:it.finish })),
+    sub:T.sub, delivery:T.del, discount:T.disc, total:T.total, method:draft.method, payAcc:draft.method === 'bank' ? 'bank' : 'cash', paid:T.paid };
+  const steps = saveSale(b); draft = null; refresh();
+  showDone(`Bill #${b.no} saved`, steps, [
+    `<button class="btn" onclick="printBill('${b.id}')">${ic('print', 'w-4 h-4')}Print bill</button>`,
+    `<button class="btn" onclick="printOrder('${b.id}')">${ic('clip', 'w-4 h-4')}Labour sheet</button>`,
+    `<button class="btn" onclick="waBill('${b.id}')">${ic('send', 'w-4 h-4')}WhatsApp bill</button>`,
+    `<button class="btn-p" onclick="closeModal()">Next bill</button>`]);
+}
+
+/* ---------- Sales list ---------- */
+function pgSales() {
+  const [f, to] = periodRange(ui.salesPeriod);
+  let list = S.sales.filter(b => b.date >= f && b.date <= to);
+  if (ui.salesMethod !== 'all') list = list.filter(b => b.method === ui.salesMethod);
+  list = list.slice().sort((a, b) => b.no - a.no);
+  const tot = sum(list, 'total'), paid = sum(list, 'paid'), sq = list.reduce((a, b) => a + b.items.reduce((x, i) => x + i.sqft, 0), 0);
+  return `
+  <div class="flex flex-wrap items-center gap-2 mb-4">
+    ${periodSel(ui.salesPeriod, 'salesPeriod')}
+    <div class="flex gap-1 bg-white rounded-xl p-1 border">${[['all', 'All'], ['cash', 'Cash'], ['credit', 'Udhaar'], ['bank', 'Bank']].map(([k, l]) => `<button class="tab ${ui.salesMethod === k ? 'tab-on' : ''}" onclick="setUI('salesMethod','${k}')">${l}</button>`).join('')}</div>
+    <a href="#sale" class="btn-p ml-auto edit-only">${ic('plus', 'w-4 h-4')}New bill</a>
+  </div>
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">${kpi('Bills', list.length, '', 'slate')}${kpi('Sq ft sold', num(sq), '', 'slate')}${kpi('Total sales', rs(tot), '', 'emerald')}${kpi('Still to collect', rs(tot - paid), 'from these bills', 'amber')}</div>
+  <div class="card overflow-hidden"><div class="overflow-x-auto"><table class="w-full"><thead><tr><th class="th">Bill</th><th class="th">Customer / site</th><th class="th text-right">Sq ft</th><th class="th text-right">Total</th><th class="th">Payment</th><th class="th">Order status</th><th class="th"></th></tr></thead>
+  <tbody>${list.map(b => saleRow(b, false)).join('') || '<tr><td colspan="7" class="td text-slate-500">No bills in this period.</td></tr>'}</tbody></table></div></div>`;
+}
+function setStatus(id, v) {
+  if (!need()) return refresh();
+  const b = S.sales.find(x => x.id === id); b.status = v;
+  log(`Order #${b.no} (${cust(b.customerId).name}) marked ${v}${v === 'Delivered' ? ' - customer can be sent a delivery message' : ''}`);
+  save(); refresh(); toast(`Order #${b.no}: ${v}`);
+}
+
+/* ---------- Customers ---------- */
+function pgCustomers() {
+  return `
+  <div class="flex flex-wrap items-center gap-2 mb-4">
+    <input class="inp !w-64" placeholder="Search customer or site..." value="${esc(ui.custQ)}" oninput="ui.custQ=this.value;custList()">
+    <div class="ml-auto flex gap-2"><button class="btn edit-only" onclick="openReceipt()">${ic('money', 'w-4 h-4')}Receive payment</button><button class="btn-p edit-only" onclick="openCustomerForm()">${ic('plus', 'w-4 h-4')}New customer</button></div>
+  </div>
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">${kpi('Customers', S.customers.length, '', 'slate')}${kpi('Total outstanding', rs(totalOut()), 'all customers', 'amber')}${kpi('Sites / houses', S.customers.reduce((a, c) => a + (c.sites || []).length, 0), 'each with own account', 'slate')}${kpi('Received this month', rs(stats(...periodRange('month')).received), 'later payments', 'emerald')}</div>
+  <div id="custList" class="grid sm:grid-cols-2 xl:grid-cols-3 gap-3"></div>`;
+}
+AFTER.customers = () => custList();
+function custList() {
+  const q = ui.custQ.toLowerCase();
+  const list = S.customers.filter(c => !q || c.name.toLowerCase().includes(q) || (c.sites || []).some(s => s.name.toLowerCase().includes(q)))
+    .map(c => ({ c, b: custBal(c.id) })).sort((a, b) => b.b - a.b);
+  $('#custList').innerHTML = list.map(({ c, b }) => {
+    const last = S.sales.filter(s => s.customerId === c.id).slice(-1)[0];
+    return `<a href="#customer/${c.id}" class="card p-4 hover:border-emerald-400 transition block">
+      <div class="flex items-start justify-between gap-2"><div class="min-w-0"><div class="font-semibold truncate">${esc(c.name)}</div><div class="text-xs text-slate-500">${esc(c.phone || '')}</div></div>
+      <div class="text-right"><div class="font-bold ${b > 0 ? 'text-amber-700' : 'text-emerald-700'}">${rs(b)}</div><div class="text-[11px] text-slate-500">${b > 0 ? 'to collect' : 'clear'}</div></div></div>
+      <div class="mt-3 flex flex-wrap gap-1.5">${(c.sites || []).map(s => `<span class="chip bg-slate-100 text-slate-600">${esc(s.name)}</span>`).join('') || '<span class="text-xs text-slate-400">No sites</span>'}</div>
+      <div class="mt-2 text-[11px] text-slate-400">${last ? 'Last bill ' + fdate(last.date) : 'No bills yet'}</div></a>`;
+  }).join('') || '<div class="text-slate-500 text-sm">No customer found.</div>';
+}
+function pgCustomer(id) {
+  const c = S.customers.find(x => x.id === id); if (!c) return '<div class="card p-6">Customer not found. <a class="text-emerald-700" href="#customers">Back</a></div>';
+  const sf = ui.sf[id] || '', e = custEntries(id, sf), bal = custBal(id);
+  const siteCards = (c.sites || []).map(s => {
+    const billed = sum(S.sales.filter(b => b.customerId === id && b.siteId === s.id), 'total'), b = custBal(id, s.id);
+    return `<button onclick="ui.sf['${id}']='${sf === s.id ? '' : s.id}';refresh()" class="text-left rounded-xl border p-3 ${sf === s.id ? 'border-emerald-500 bg-emerald-50' : 'border-slate-200 bg-white hover:border-slate-400'}">
+      <div class="font-medium text-sm">${esc(s.name)}</div><div class="text-xs text-slate-500 mt-1">Billed ${rs(billed)}</div><div class="text-sm font-semibold mt-1 ${b > 0 ? 'text-amber-700' : 'text-emerald-700'}">Balance ${rs(b)}</div></button>`;
+  }).join('');
+  return `
+  <a href="#customers" class="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-900 mb-3">${ic('back', 'w-4 h-4')}All customers</a>
+  <div class="card p-5 mb-4 flex flex-wrap items-center gap-4">
+    <div class="flex-1 min-w-[200px]"><h2 class="text-xl font-bold">${esc(c.name)}</h2><div class="text-sm text-slate-500">${esc(c.phone || '')}</div></div>
+    <div class="text-right"><div class="text-xs text-slate-500">Total balance</div><div class="text-2xl font-bold ${bal > 0 ? 'text-amber-700' : 'text-emerald-700'}">${rs(bal)}</div></div>
+    <div class="w-full flex flex-wrap gap-2">
+      <button class="btn-p edit-only" onclick="newDraft();draft.customerId='${id}';location.hash='sale'">${ic('plus', 'w-4 h-4')}New bill</button>
+      <button class="btn edit-only" onclick="openReceipt('${id}')">${ic('money', 'w-4 h-4')}Receive payment</button>
+      <button class="btn" onclick="remind('${id}')">${ic('send', 'w-4 h-4')}WhatsApp reminder</button>
+      <button class="btn" onclick="printStatement('${id}')">${ic('print', 'w-4 h-4')}Print statement</button>
+    </div>
+  </div>
+  <div class="flex items-center justify-between mb-2"><h3 class="font-semibold">Houses / sites (separate accounts)</h3><button class="btn !py-1 text-xs edit-only" onclick="openSiteForm('${id}')">${ic('plus', 'w-3.5 h-3.5')}Add site</button></div>
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">${siteCards || '<div class="text-sm text-slate-500">No sites yet.</div>'}</div>
+  <div class="card overflow-hidden">
+    <div class="p-4 flex items-center justify-between"><h3 class="font-semibold">Ledger ${sf ? '- ' + esc(siteOf(id, sf).name) : '- all sites'}</h3>${sf ? `<button class="text-sm text-emerald-700" onclick="ui.sf['${id}']='';refresh()">Show all</button>` : ''}</div>
+    <div class="overflow-x-auto max-h-[60vh]"><table class="w-full"><thead class="sticky top-0"><tr><th class="th">Date</th><th class="th">Detail</th><th class="th text-right">Bill (debit)</th><th class="th text-right">Paid (credit)</th><th class="th text-right">Balance</th></tr></thead>
+    <tbody>${e.slice().reverse().map(x => `<tr><td class="td whitespace-nowrap">${fdate(x.date)}</td><td class="td">${esc(x.desc)}</td><td class="td text-right">${x.dr ? rs(x.dr) : ''}</td><td class="td text-right text-emerald-700">${x.cr ? rs(x.cr) : ''}</td><td class="td text-right font-semibold">${rs(x.bal)}</td></tr>`).join('') || '<tr><td class="td text-slate-500" colspan="5">No entries.</td></tr>'}</tbody></table></div>
+  </div>`;
+}
+function openCustomerForm(fromSale) {
+  if (!need()) return;
+  modal('New customer', `${fld('Name', '<input id="nc_name" class="inp" placeholder="e.g. Rizwan Builders">')}${fld('Phone / WhatsApp', '<input id="nc_phone" class="inp" placeholder="03xx-xxxxxxx">')}${fld('First house / site (optional)', '<input id="nc_site" class="inp" placeholder="e.g. House 21, Johar Town">')}`,
+    `<button class="btn" onclick="closeModal()">Cancel</button><button class="btn-p" onclick="saveCustomerForm(${!!fromSale})">Save customer</button>`);
+}
+function saveCustomerForm(fromSale) {
+  const name = val('nc_name').trim(); if (!name) return toast('Please type a name.');
+  const c = { id:uid(), name, phone:val('nc_phone').trim(), sites:[] }; const s = val('nc_site').trim();
+  if (s) c.sites.push({ id:uid(), name:s });
+  S.customers.push(c); log(`New customer added: ${name}${s ? ' with site ' + s : ''} - ledger opened`); save(); closeModal();
+  if (fromSale && draft) { draft.customerId = c.id; draft.siteId = c.sites[0] ? c.sites[0].id : ''; }
+  refresh(); toast('Customer saved');
+}
+function openSiteForm(cid, fromSale) {
+  if (!need()) return;
+  if (!cid) return toast('Select the customer first.');
+  modal(`New site for ${esc(cust(cid).name)}`, fld('House / site name', '<input id="ns_name" class="inp" placeholder="e.g. House 112, DHA Phase 6">'),
+    `<button class="btn" onclick="closeModal()">Cancel</button><button class="btn-p" onclick="saveSiteForm('${cid}',${!!fromSale})">Save site</button>`);
+}
+function saveSiteForm(cid, fromSale) {
+  const name = val('ns_name').trim(); if (!name) return toast('Please type the site name.');
+  const s = { id:uid(), name }; cust(cid).sites.push(s); log(`New site "${name}" added for ${cust(cid).name} - separate account opened`); save(); closeModal();
+  if (fromSale && draft) draft.siteId = s.id; refresh();
+}
+function openReceipt(cid) {
+  if (!need()) return;
+  modal('Receive payment from customer', `
+    ${fld('Customer', `<select id="rc_c" class="inp" onchange="rcSites()">${S.customers.filter(c => !c.walkin).map(c => `<option value="${c.id}" ${c.id === cid ? 'selected' : ''}>${esc(c.name)} - owes ${rs(custBal(c.id))}</option>`).join('')}</select>`)}
+    ${fld('For which site', '<select id="rc_s" class="inp"></select>')}
+    <div class="grid grid-cols-2 gap-3">${fld('Amount (Rs)', '<input id="rc_a" type="number" inputmode="numeric" class="inp">')}${fld('Received in', acctToggle('rc_acc'))}</div>
+    <div class="grid grid-cols-2 gap-3">${fld('Date', `<input id="rc_d" type="date" class="inp" value="${today()}">`)}${fld('Note', '<input id="rc_n" class="inp" placeholder="optional">')}</div>`,
+    `<button class="btn" onclick="closeModal()">Cancel</button><button class="btn-p" onclick="saveReceiptForm()">Save payment</button>`);
+  rcSites();
+}
+function rcSites() { const c = cust(val('rc_c')); $('#rc_s').innerHTML = '<option value="">General (all sites)</option>' + (c.sites || []).map(s => `<option value="${s.id}">${esc(s.name)} - ${rs(custBal(c.id, s.id))}</option>`).join(''); }
+function saveReceiptForm() {
+  const amount = +val('rc_a'); if (!(amount > 0)) return toast('Type the amount.');
+  const steps = saveReceipt({ date:val('rc_d') || today(), customerId:val('rc_c'), siteId:val('rc_s'), amount, acc:val('rc_acc'), note:val('rc_n') });
+  refresh(); showDone('Payment saved', steps);
+}
+
+/* ---------- Order sheets ---------- */
+function pgOrders() {
+  const open = S.sales.filter(b => b.status !== 'Delivered').sort((a, b) => a.no - b.no);
+  const done = S.sales.filter(b => b.status === 'Delivered').sort((a, b) => b.no - a.no).slice(0, 12);
+  const list = ui.ordTab === 'open' ? open : done;
+  const steps = ['Pending', 'Cutting', 'Ready', 'Delivered'];
+  return `
+  <div class="flex flex-wrap items-center gap-2 mb-4">
+    <div class="flex gap-1 bg-white rounded-xl p-1 border"><button class="tab ${ui.ordTab === 'open' ? 'tab-on' : ''}" onclick="setUI('ordTab','open')">At factory (${open.length})</button><button class="tab ${ui.ordTab === 'done' ? 'tab-on' : ''}" onclick="setUI('ordTab','done')">Delivered</button></div>
+    <button class="btn ml-auto" onclick="printAllOrders()">${ic('print', 'w-4 h-4')}Print all open sheets</button>
+  </div>
+  <div class="rounded-xl bg-sky-50 border border-sky-200 text-sky-900 text-sm px-4 py-3 mb-4 flex gap-2">${ic('bolt', 'w-4 h-4 mt-0.5')}<span>An order sheet is made by itself for every bill. It shows the <b>actual cutting sizes</b> and finishing for labour - no prices. Print it or save it as PDF.</span></div>
+  <div class="grid md:grid-cols-2 xl:grid-cols-3 gap-3">${list.map(b => {
+    const c = cust(b.customerId), st = siteOf(b.customerId, b.siteId), pcs = b.items.reduce((a, i) => a + (+i.qty || 0), 0), si = steps.indexOf(b.status);
+    return `<div class="card p-4">
+      <div class="flex items-start justify-between"><div><div class="text-xs text-slate-500">Order #${b.no} · ${fdate(b.date)}</div><div class="font-semibold">${esc(c.name)}</div>${st ? `<div class="text-xs text-slate-500">${esc(st.name)}</div>` : ''}</div><span class="chip ${STATUS_C[b.status]}">${b.status}</span></div>
+      <div class="mt-3 space-y-1">${b.items.map(i => `<div class="text-sm flex justify-between gap-2"><span class="truncate">${esc(prod(i.productId).name)}</span><span class="text-slate-500 whitespace-nowrap">${i.al ? `${i.al} x ${i.aw}" x ${i.qty}` : num(i.sqft) + ' sq ft'}</span></div>`).join('')}</div>
+      <div class="mt-2 text-xs text-slate-500">${pcs} pieces · ${num(b.items.reduce((a, i) => a + i.sqft, 0))} sq ft</div>
+      <div class="mt-3 grid grid-cols-4 gap-1">${steps.map((s, k) => `<button onclick="setStatus('${b.id}','${s}')" class="edit-only text-[11px] rounded-md py-1.5 font-medium ${k <= si ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}">${s}</button>`).join('')}</div>
+      <button class="btn w-full mt-2" onclick="printOrder('${b.id}')">${ic('print', 'w-4 h-4')}Print / PDF order sheet</button>
+    </div>`;
+  }).join('') || '<div class="text-sm text-slate-500">Nothing here.</div>'}</div>`;
+}
+
+/* ---------- Stock & purchase ---------- */
+function pgStock() {
+  const rows = S.products.map(p => ({ p, s: stockOf(p.id) }));
+  const value = rows.reduce((a, x) => a + Math.max(0, x.s) * x.p.cost, 0);
+  const recent = S.purchases.slice().sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 12);
+  return `
+  <div class="flex flex-wrap items-center gap-2 mb-4"><div class="text-sm text-slate-500">Stock goes down by itself with every bill and up with every purchase.</div>
+    <div class="ml-auto flex gap-2"><button class="btn edit-only" onclick="openProductForm()">${ic('plus', 'w-4 h-4')}New stone</button><button class="btn-p edit-only" onclick="openPurchase()">${ic('truck', 'w-4 h-4')}Record purchase</button></div></div>
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">${kpi('Total stock', num(rows.reduce((a, x) => a + Math.max(0, x.s), 0)) + ' sq ft', '', 'slate')}${kpi('Stock value (cost)', rs(value), '', 'emerald')}${kpi('Low stock items', lowStock().length, 'alert sent by itself', 'rose')}${kpi('Purchases this month', rs(stats(...periodRange('month')).purch), '', 'slate')}</div>
+  <div class="card overflow-hidden mb-4"><div class="overflow-x-auto"><table class="w-full"><thead><tr><th class="th">Stone</th><th class="th text-right">In stock (sq ft)</th><th class="th">Level</th><th class="th text-right">Buy rate</th><th class="th text-right">Sale rate</th><th class="th text-right">Value</th><th class="th"></th></tr></thead><tbody>
+  ${rows.map(({ p, s }) => { const pc = Math.max(0, Math.min(100, s / (p.min * 4) * 100)), low = s < p.min;
+    return `<tr class="hover:bg-slate-50"><td class="td"><button class="font-medium hover:text-emerald-700 text-left" onclick="stockMoves('${p.id}')">${esc(p.name)}</button><div class="text-xs text-slate-500">${p.type} · min ${num(p.min)} sq ft</div></td>
+      <td class="td text-right font-semibold ${low ? 'text-rose-600' : ''}">${num(s)}</td>
+      <td class="td min-w-[120px]"><div class="h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full ${low ? 'bg-rose-500' : 'bg-emerald-500'}" style="width:${pc}%"></div></div>${low ? '<div class="text-[11px] text-rose-600 mt-1">Low - reorder</div>' : ''}</td>
+      <td class="td text-right">${rs(p.cost)}</td><td class="td text-right">${rs(p.rate)}</td><td class="td text-right">${rs(Math.max(0, s) * p.cost)}</td>
+      <td class="td whitespace-nowrap"><button class="btn !py-1 text-xs edit-only" onclick="openPurchase('${p.id}')">Buy</button> <button class="btn !py-1 text-xs edit-only" onclick="openProductForm('${p.id}')">Rates</button></td></tr>`; }).join('')}
+  </tbody></table></div></div>
+  <div class="card overflow-hidden"><div class="p-4 font-semibold">Recent purchases</div><div class="overflow-x-auto"><table class="w-full"><thead><tr><th class="th">Date</th><th class="th">Supplier</th><th class="th">Stone</th><th class="th text-right">Sq ft</th><th class="th text-right">Amount</th><th class="th text-right">Paid</th></tr></thead><tbody>
+  ${recent.map(p => `<tr><td class="td">${fdate(p.date)}</td><td class="td"><a class="hover:text-emerald-700" href="#supplier/${p.supplierId}">${esc(supp(p.supplierId).name)}</a></td><td class="td">${esc(prod(p.productId).name)}</td><td class="td text-right">${num(p.sqft)}</td><td class="td text-right">${rs(p.amount)}</td><td class="td text-right">${rs(p.paid)}</td></tr>`).join('')}
+  </tbody></table></div></div>`;
+}
+function stockMoves(pid) {
+  const p = prod(pid), m = [];
+  S.purchases.filter(x => x.productId === pid).forEach(x => m.push({ d:x.date, t:`Purchase - ${supp(x.supplierId).name}`, q:x.sqft }));
+  S.sales.forEach(b => b.items.forEach(i => { if (i.productId === pid) m.push({ d:b.date, t:`Bill #${b.no} - ${cust(b.customerId).name}`, q:-i.sqft }); }));
+  m.sort((a, b) => a.d < b.d ? 1 : -1);
+  modal(`${esc(p.name)} - stock history`, `<div class="text-sm">Opening stock: <b>${num(p.opening || 0)} sq ft</b> · Now: <b>${num(stockOf(pid))} sq ft</b></div>
+    <div class="max-h-[50vh] overflow-y-auto"><table class="w-full"><tbody>${m.slice(0, 40).map(x => `<tr><td class="td whitespace-nowrap">${fdate(x.d)}</td><td class="td">${esc(x.t)}</td><td class="td text-right font-medium ${x.q > 0 ? 'text-emerald-700' : 'text-rose-600'}">${x.q > 0 ? '+' : ''}${num(x.q)}</td></tr>`).join('')}</tbody></table></div>`);
+}
+function openProductForm(pid) {
+  if (!need()) return;
+  const p = pid ? prod(pid) : { name:'', type:'Marble', cost:'', rate:'', min:300, opening:0 };
+  modal(pid ? 'Change rates' : 'New stone', `
+    ${fld('Stone name', `<input id="np_n" class="inp" value="${esc(p.name)}" ${pid ? 'disabled' : ''}>`)}
+    <div class="grid grid-cols-2 gap-3">${fld('Type', `<select id="np_t" class="inp" ${pid ? 'disabled' : ''}>${['Marble', 'Granite', 'Tiles', 'Other'].map(t => `<option ${t === p.type ? 'selected' : ''}>${t}</option>`).join('')}</select>`)}${fld('Minimum stock (sq ft)', `<input id="np_m" type="number" class="inp" value="${p.min}">`)}</div>
+    <div class="grid grid-cols-2 gap-3">${fld('Buy rate / sq ft', `<input id="np_c" type="number" class="inp" value="${p.cost}">`)}${fld('Sale rate / sq ft', `<input id="np_r" type="number" class="inp" value="${p.rate}">`)}</div>
+    ${pid ? '' : fld('Opening stock (sq ft)', '<input id="np_o" type="number" class="inp" value="0">')}`,
+    `<button class="btn" onclick="closeModal()">Cancel</button><button class="btn-p" onclick="saveProductForm('${pid || ''}')">Save</button>`);
+}
+function saveProductForm(pid) {
+  if (pid) { const p = prod(pid); p.cost = +val('np_c') || p.cost; p.rate = +val('np_r') || p.rate; p.min = +val('np_m') || p.min; log(`Rates changed for ${p.name}: buy ${rs(p.cost)}, sale ${rs(p.rate)} - new bills use these by themselves`); }
+  else { const n = val('np_n').trim(); if (!n) return toast('Type the stone name.'); S.products.push({ id:uid(), name:n, type:val('np_t'), cost:+val('np_c') || 0, rate:+val('np_r') || 0, min:+val('np_m') || 0, opening:+val('np_o') || 0 }); log(`New stone added: ${n}`); }
+  save(); closeModal(); refresh();
+}
+function openPurchase(pid) {
+  if (!need()) return;
+  const p = pid ? prod(pid) : S.products[0];
+  modal('Record purchase', `
+    ${fld('Supplier', `<div class="flex gap-2"><select id="pu_s" class="inp">${S.suppliers.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select><button class="btn !px-2.5" onclick="openSupplierForm(true)">${ic('plus', 'w-4 h-4')}</button></div>`)}
+    ${fld('Stone', `<select id="pu_p" class="inp" onchange="document.getElementById('pu_r').value=S.products.find(x=>x.id===this.value).cost;puCalc()">${S.products.map(x => `<option value="${x.id}" ${x.id === p.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`)}
+    <div class="grid grid-cols-2 gap-3">${fld('Sq ft', '<input id="pu_q" type="number" inputmode="decimal" class="inp" oninput="puCalc()">')}${fld('Rate / sq ft', `<input id="pu_r" type="number" class="inp" value="${p.cost}" oninput="puCalc()">`)}</div>
+    <div class="rounded-lg bg-slate-50 px-3 py-2 text-sm">Amount: <b id="pu_amt">Rs 0</b></div>
+    <div class="grid grid-cols-2 gap-3">${fld('Paid now (Rs)', '<input id="pu_paid" type="number" class="inp" placeholder="0 = all on account">')}${fld('Paid from', acctToggle('pu_acc', 'bank'))}</div>
+    ${fld('Date', `<input id="pu_d" type="date" class="inp" value="${today()}">`)}`,
+    `<button class="btn" onclick="closeModal()">Cancel</button><button class="btn-p" onclick="savePurchaseForm()">Save purchase</button>`);
+}
+function puCalc() { $('#pu_amt').textContent = rs((+val('pu_q') || 0) * (+val('pu_r') || 0)); }
+function savePurchaseForm() {
+  const sq = +val('pu_q'), rate = +val('pu_r'); if (!(sq > 0)) return toast('Type the sq ft.');
+  const amount = Math.round(sq * rate), paid = Math.min(amount, +val('pu_paid') || 0);
+  const steps = savePurchase({ date:val('pu_d') || today(), supplierId:val('pu_s'), productId:val('pu_p'), sqft:sq, rate, amount, paid, acc:val('pu_acc') });
+  refresh(); showDone('Purchase saved', steps);
+}
+
+/* ---------- Suppliers ---------- */
+function pgSuppliers() {
+  return `
+  <div class="flex flex-wrap items-center gap-2 mb-4"><div class="text-sm text-slate-500">Each supplier has an account that updates by itself with every purchase and payment.</div>
+    <div class="ml-auto flex gap-2"><button class="btn edit-only" onclick="openSupplierForm()">${ic('plus', 'w-4 h-4')}New supplier</button><button class="btn-p edit-only" onclick="openSupPay()">${ic('money', 'w-4 h-4')}Pay supplier</button></div></div>
+  <div class="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">${S.suppliers.map(s => { const b = supBal(s.id), bought = sum(S.purchases.filter(p => p.supplierId === s.id), 'amount');
+    return `<a href="#supplier/${s.id}" class="card p-4 block hover:border-emerald-400"><div class="flex justify-between gap-2"><div><div class="font-semibold">${esc(s.name)}</div><div class="text-xs text-slate-500">${esc(s.phone || '')}</div></div><div class="text-right"><div class="font-bold ${b > 0 ? 'text-rose-600' : 'text-emerald-700'}">${rs(b)}</div><div class="text-[11px] text-slate-500">we owe</div></div></div><div class="text-xs text-slate-500 mt-3">Total bought ${rs(bought)}</div></a>`; }).join('')}</div>`;
+}
+function pgSupplier(id) {
+  const s = S.suppliers.find(x => x.id === id); if (!s) return 'Not found';
+  const e = supEntries(id), b = supBal(id);
+  return `<a href="#suppliers" class="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-900 mb-3">${ic('back', 'w-4 h-4')}All suppliers</a>
+  <div class="card p-5 mb-4 flex flex-wrap items-center gap-4"><div class="flex-1"><h2 class="text-xl font-bold">${esc(s.name)}</h2><div class="text-sm text-slate-500">${esc(s.phone || '')}</div></div>
+    <div class="text-right"><div class="text-xs text-slate-500">We owe</div><div class="text-2xl font-bold text-rose-600">${rs(b)}</div></div>
+    <div class="w-full flex gap-2"><button class="btn-p edit-only" onclick="openSupPay('${id}')">${ic('money', 'w-4 h-4')}Pay</button><button class="btn edit-only" onclick="openPurchase()">${ic('truck', 'w-4 h-4')}New purchase</button></div></div>
+  <div class="card overflow-hidden"><div class="overflow-x-auto"><table class="w-full"><thead><tr><th class="th">Date</th><th class="th">Detail</th><th class="th text-right">Purchase</th><th class="th text-right">Paid</th><th class="th text-right">Balance</th></tr></thead><tbody>
+  ${e.slice().reverse().map(x => `<tr><td class="td whitespace-nowrap">${fdate(x.date)}</td><td class="td">${esc(x.desc)}</td><td class="td text-right">${x.cr ? rs(x.cr) : ''}</td><td class="td text-right text-emerald-700">${x.dr ? rs(x.dr) : ''}</td><td class="td text-right font-semibold">${rs(x.bal)}</td></tr>`).join('')}</tbody></table></div></div>`;
+}
+function openSupplierForm(fromPurchase) {
+  if (!need()) return;
+  modal('New supplier', `${fld('Name', '<input id="nsu_n" class="inp">')}${fld('Phone', '<input id="nsu_p" class="inp">')}`,
+    `<button class="btn" onclick="closeModal()">Cancel</button><button class="btn-p" onclick="saveSupplierForm(${!!fromPurchase})">Save</button>`);
+}
+function saveSupplierForm(fromPurchase) {
+  const n = val('nsu_n').trim(); if (!n) return toast('Type the name.');
+  S.suppliers.push({ id:uid(), name:n, phone:val('nsu_p') }); log(`New supplier added: ${n} - account opened`); save(); closeModal();
+  if (fromPurchase) openPurchase(); else refresh();
+}
+function openSupPay(sid) {
+  if (!need()) return;
+  modal('Pay supplier', `${fld('Supplier', `<select id="sp_s" class="inp">${S.suppliers.map(s => `<option value="${s.id}" ${s.id === sid ? 'selected' : ''}>${esc(s.name)} - owe ${rs(supBal(s.id))}</option>`).join('')}</select>`)}
+    <div class="grid grid-cols-2 gap-3">${fld('Amount', '<input id="sp_a" type="number" class="inp">')}${fld('Paid from', acctToggle('sp_acc', 'bank'))}</div>${fld('Date', `<input id="sp_d" type="date" class="inp" value="${today()}">`)}`,
+    `<button class="btn" onclick="closeModal()">Cancel</button><button class="btn-p" onclick="saveSupPayForm()">Save payment</button>`);
+}
+function saveSupPayForm() { const a = +val('sp_a'); if (!(a > 0)) return toast('Type the amount.'); const steps = saveSupPay({ date:val('sp_d') || today(), supplierId:val('sp_s'), amount:a, acc:val('sp_acc') }); refresh(); showDone('Payment saved', steps); }
+
+/* ---------- Labour ---------- */
+function pgLabour() {
+  if (!ui.attDate) ui.attDate = today();
+  const tabs = [['att', 'Attendance'], ['sal', 'Salary (weekly / monthly)'], ['staff', 'Workers & advances']];
+  let body = '';
+  if (ui.labTab === 'att') {
+    const d = ui.attDate, m = S.att[d] || {}, v = Object.values(m);
+    const onC = { P:'bg-emerald-600 text-white border-emerald-600', H:'bg-amber-500 text-white border-amber-500', A:'bg-rose-600 text-white border-rose-600' };
+    body = `<div class="card p-5">
+      <div class="flex flex-wrap items-center gap-2 mb-3"><input type="date" class="inp !w-auto" value="${d}" onchange="setUI('attDate',this.value)">
+        <span class="chip bg-emerald-100 text-emerald-800">${v.filter(x => x === 'P').length} present</span><span class="chip bg-amber-100 text-amber-800">${v.filter(x => x === 'H').length} half</span><span class="chip bg-rose-100 text-rose-800">${v.filter(x => x === 'A').length} absent</span>
+        <button class="btn-p ml-auto edit-only" onclick="allPresent('${d}')">${ic('check', 'w-4 h-4')}Mark all present</button></div>
+      <p class="text-xs text-slate-500 mb-2">Tap P (present), H (half day) or A (absent). One tap "Mark all present", then change only the absent ones. You can also say it: "Aslam absent, baqi sab present".</p>
+      ${S.labour.map(l => `<div class="flex items-center justify-between py-2.5 border-t border-slate-100"><div><div class="font-medium">${esc(l.name)}</div><div class="text-xs text-slate-500">${esc(l.role)} · ${l.type === 'daily' ? rs(l.rate) + ' per day' : rs(l.rate) + ' per month'}</div></div>
+        <div class="flex gap-1.5 edit-only">${['P', 'H', 'A'].map(x => `<button onclick="setAtt('${d}','${l.id}','${x}')" class="w-11 h-10 rounded-lg text-sm font-bold border ${m[l.id] === x ? onC[x] : 'bg-white text-slate-400 border-slate-300'}">${x}</button>`).join('')}</div></div>`).join('')}
+    </div>`;
+  } else if (ui.labTab === 'sal') {
+    const [f, to, lb] = periodRange(ui.salPeriod), rows = S.labour.map(l => ({ l, w: wages(l, f, to) })), due = rows.reduce((a, x) => a + Math.max(0, x.w.due), 0);
+    body = `<div class="flex flex-wrap items-center gap-2 mb-3">${periodSel(ui.salPeriod, 'salPeriod', ['week', 'lastweek', 'month', 'lastmonth'])}<span class="text-sm text-slate-500">${fdate(f)} - ${fdate(to)}</span>
+      <div class="ml-auto flex gap-2"><button class="btn" onclick="printSalary()">${ic('print', 'w-4 h-4')}Print salary sheet</button><button class="btn-p edit-only" onclick="payAll()">${ic('money', 'w-4 h-4')}Pay all due (${rs(due)})</button></div></div>
+      <div class="rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-sm px-4 py-3 mb-3 flex gap-2">${ic('bolt', 'w-4 h-4 mt-0.5')}<span>Worked out by itself from attendance: daily rate x days present (half day = half), minus advances and money already paid. Monthly staff: monthly salary / 26 per day.</span></div>
+      <div class="card overflow-hidden"><div class="overflow-x-auto"><table class="w-full"><thead><tr><th class="th">Worker</th><th class="th text-center">P</th><th class="th text-center">H</th><th class="th text-center">A</th><th class="th text-right">Earned</th><th class="th text-right">Advance</th><th class="th text-right">Paid</th><th class="th text-right">Due now</th><th class="th"></th></tr></thead><tbody>
+      ${rows.map(({ l, w }) => `<tr><td class="td"><div class="font-medium">${esc(l.name)}</div><div class="text-xs text-slate-500">${l.type === 'daily' ? rs(l.rate) + '/day' : rs(l.rate) + '/month'}</div></td><td class="td text-center">${w.p}</td><td class="td text-center">${w.h}</td><td class="td text-center">${w.a}</td><td class="td text-right">${rs(w.earned)}</td><td class="td text-right text-rose-600">${w.adv ? '- ' + rs(w.adv) : ''}</td><td class="td text-right text-emerald-700">${w.paid ? rs(w.paid) : ''}</td><td class="td text-right font-bold">${rs(w.due)}</td>
+        <td class="td">${w.due > 0 ? `<button class="btn !py-1 text-xs edit-only" onclick="paySalary('${l.id}',${w.due},'${lb}')">Pay</button>` : '<span class="chip bg-emerald-100 text-emerald-800">Clear</span>'}</td></tr>`).join('')}
+      </tbody></table></div></div>`;
+  } else {
+    body = `<div class="flex justify-end mb-3"><button class="btn-p edit-only" onclick="openLabourForm()">${ic('plus', 'w-4 h-4')}New worker</button></div>
+      <div class="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">${S.labour.map(l => { const adv = S.advances.filter(a => a.labourId === l.id).slice(-3).reverse();
+        return `<div class="card p-4"><div class="flex justify-between"><div><div class="font-semibold">${esc(l.name)}</div><div class="text-xs text-slate-500">${esc(l.role)} · ${l.type === 'daily' ? rs(l.rate) + ' per day' : rs(l.rate) + ' per month'}</div></div><button class="btn !py-1 text-xs edit-only" onclick="openAdvance('${l.id}')">Advance</button></div>
+        <div class="mt-3 text-xs text-slate-500">Recent advances</div>${adv.map(a => `<div class="text-sm flex justify-between"><span>${fdate(a.date)}</span><span>${rs(a.amount)}</span></div>`).join('') || '<div class="text-sm text-slate-400">None</div>'}</div>`; }).join('')}</div>`;
+  }
+  return `<div class="flex gap-1 bg-white rounded-xl p-1 border mb-4 overflow-x-auto">${tabs.map(([k, l]) => `<button class="tab ${ui.labTab === k ? 'tab-on' : ''}" onclick="setUI('labTab','${k}')">${l}</button>`).join('')}</div>${body}`;
+}
+function setAtt(d, lid, v) { if (!need()) return; S.att[d] = S.att[d] || {}; S.att[d][lid] = v; save(); refresh(); }
+function allPresent(d) {
+  if (!need()) return; d = d || today();
+  const map = {}; S.labour.forEach(l => { if (!(S.att[d] || {})[l.id]) map[l.id] = 'P'; });
+  saveAttendance(d, map); refresh(); toast('All marked present - change only the absent ones');
+}
+function paySalary(lid, amount, period) {
+  if (!need()) return;
+  modal(`Pay salary - ${esc(lab(lid).name)}`, `${fld('Amount (cash)', `<input id="ps_a" type="number" class="inp" value="${amount}">`)}<div class="text-xs text-slate-500">Period: ${esc(period)}</div>`,
+    `<button class="btn" onclick="closeModal()">Cancel</button><button class="btn-p" onclick="doPaySalary('${lid}','${period}')">Pay</button>`);
+}
+function doPaySalary(lid, period) {
+  const a = +val('ps_a'); if (!(a > 0)) return toast('Type the amount.');
+  S.salaries.push({ id:uid(), date:today(), labourId:lid, amount:a, period });
+  const steps = [`Salary ${rs(a)} paid to ${lab(lid).name} (${period})`, 'Cash book updated', 'Salary sheet updated'];
+  log(steps.join(' > ')); save(); refresh(); showDone('Salary paid', steps);
+}
+function payAll() {
+  if (!need()) return;
+  const [f, to, lb] = periodRange(ui.salPeriod); let n = 0, t = 0;
+  S.labour.forEach(l => { const w = wages(l, f, to); if (w.due > 0) { S.salaries.push({ id:uid(), date:today(), labourId:l.id, amount:w.due, period:lb }); n++; t += w.due; } });
+  if (!n) return toast('Nothing due.');
+  const steps = [`Salary paid to ${n} workers - total ${rs(t)} (${lb})`, 'Cash book updated', 'Salary sheet ready to print'];
+  log(steps.join(' > ')); save(); refresh(); showDone('Salaries paid', steps, [`<button class="btn" onclick="printSalary()">${ic('print', 'w-4 h-4')}Print sheet</button>`, '<button class="btn-p" onclick="closeModal()">OK</button>']);
+}
+function openAdvance(lid) {
+  if (!need()) return;
+  modal(`Advance - ${esc(lab(lid).name)}`, `${fld('Amount (cash)', '<input id="ad_a" type="number" class="inp">')}${fld('Date', `<input id="ad_d" type="date" class="inp" value="${today()}">`)}`,
+    `<button class="btn" onclick="closeModal()">Cancel</button><button class="btn-p" onclick="saveAdvForm('${lid}')">Save</button>`);
+}
+function saveAdvForm(lid) { const a = +val('ad_a'); if (!(a > 0)) return toast('Type the amount.'); const steps = saveAdvance({ date:val('ad_d') || today(), labourId:lid, amount:a }); refresh(); showDone('Advance saved', steps); }
+function openLabourForm() {
+  if (!need()) return;
+  modal('New worker', `${fld('Name', '<input id="nl_n" class="inp">')}${fld('Work', '<input id="nl_r" class="inp" placeholder="Cutter, Polisher, Helper...">')}
+    <div class="grid grid-cols-2 gap-3">${fld('Pay type', '<select id="nl_t" class="inp"><option value="daily">Daily wage</option><option value="monthly">Monthly salary</option></select>')}${fld('Rate (Rs)', '<input id="nl_a" type="number" class="inp">')}</div>`,
+    `<button class="btn" onclick="closeModal()">Cancel</button><button class="btn-p" onclick="saveLabourForm()">Save</button>`);
+}
+function saveLabourForm() { const n = val('nl_n').trim(); if (!n) return toast('Type the name.'); S.labour.push({ id:uid(), name:n, role:val('nl_r') || 'Worker', type:val('nl_t'), rate:+val('nl_a') || 0 }); log(`New worker added: ${n}`); save(); closeModal(); refresh(); }
+
+/* ---------- Expenses ---------- */
+const CATS = { factory:['Electricity', 'Diesel/Fuel', 'Tea & Food', 'Cutting blades', 'Machine repair', 'Rent', 'Transport', 'Other'], home:['Grocery', 'School fees', 'Gas/Electric bill', 'Medical', 'Household', 'Other'] };
+function pgExpenses() {
+  const [f, to] = periodRange(ui.expPeriod);
+  const all = S.expenses.filter(x => x.date >= f && x.date <= to), list = all.filter(x => ui.expKind === 'all' || x.kind === ui.expKind).sort((a, b) => a.date < b.date ? 1 : -1);
+  const byCat = {}; list.forEach(x => { const k = (ui.expKind === 'all' ? (x.kind === 'home' ? 'Home: ' : 'Factory: ') : '') + x.cat; byCat[k] = (byCat[k] || 0) + x.amount; });
+  const mx = Math.max(1, ...Object.values(byCat));
+  return `
+  <div class="flex flex-wrap items-center gap-2 mb-4">${periodSel(ui.expPeriod, 'expPeriod')}
+    <div class="flex gap-1 bg-white rounded-xl p-1 border">${[['all', 'All'], ['factory', 'Factory'], ['home', 'Home']].map(([k, l]) => `<button class="tab ${ui.expKind === k ? 'tab-on' : ''}" onclick="setUI('expKind','${k}')">${l}</button>`).join('')}</div>
+    <div class="ml-auto flex gap-2"><button class="btn edit-only" onclick="openExpense('home')">${ic('plus', 'w-4 h-4')}Home expense</button><button class="btn-p edit-only" onclick="openExpense('factory')">${ic('plus', 'w-4 h-4')}Factory expense</button></div></div>
+  <div class="grid grid-cols-2 lg:grid-cols-3 gap-3 mb-4">${kpi('Factory expenses', rs(sum(all.filter(x => x.kind === 'factory'), 'amount')), '', 'rose')}${kpi('Home expenses', rs(sum(all.filter(x => x.kind === 'home'), 'amount')), 'kept separate from factory', 'amber')}${kpi('Entries', list.length, '', 'slate')}</div>
+  <div class="grid lg:grid-cols-3 gap-4">
+    <div class="card p-5"><h3 class="font-semibold mb-3">By category</h3><div class="space-y-2.5">${Object.entries(byCat).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div><div class="flex justify-between text-sm"><span>${esc(k)}</span><b>${rs(v)}</b></div><div class="h-2 rounded-full bg-slate-100 mt-1"><div class="h-full rounded-full bg-rose-400" style="width:${v / mx * 100}%"></div></div></div>`).join('') || '<div class="text-sm text-slate-500">No expenses.</div>'}</div></div>
+    <div class="card lg:col-span-2 overflow-hidden"><div class="overflow-x-auto max-h-[65vh]"><table class="w-full"><thead class="sticky top-0"><tr><th class="th">Date</th><th class="th">Type</th><th class="th">Category</th><th class="th">Note</th><th class="th text-right">Amount</th><th class="th">From</th></tr></thead><tbody>
+    ${list.map(x => `<tr><td class="td whitespace-nowrap">${fdate(x.date)}</td><td class="td"><span class="chip ${x.kind === 'home' ? 'bg-amber-50 text-amber-700' : 'bg-rose-50 text-rose-700'}">${x.kind === 'home' ? 'Home' : 'Factory'}</span></td><td class="td">${esc(x.cat)}</td><td class="td text-slate-500">${esc(x.note || '')}</td><td class="td text-right font-medium">${rs(x.amount)}</td><td class="td">${x.acc === 'bank' ? 'Bank' : 'Cash'}</td></tr>`).join('')}
+    </tbody></table></div></div>
+  </div>`;
+}
+function openExpense(kind) {
+  if (!need()) return;
+  modal(kind === 'home' ? 'Home expense' : 'Factory expense', `
+    <input type="hidden" id="ex_k" value="${kind}">
+    <div><label class="lbl">Category (tap one)</label><div class="flex flex-wrap gap-1.5" id="ex_cats">${CATS[kind].map((c, i) => `<button type="button" data-c="${c}" onclick="pickCat(this)" class="chip !py-1.5 !px-3 border ${i === 0 ? 'bg-slate-900 text-white border-slate-900' : 'bg-white border-slate-300 text-slate-700'}">${c}</button>`).join('')}</div><input type="hidden" id="ex_c" value="${CATS[kind][0]}"></div>
+    <div class="grid grid-cols-2 gap-3">${fld('Amount (Rs)', '<input id="ex_a" type="number" inputmode="numeric" class="inp">')}${fld('Paid from', acctToggle('ex_acc'))}</div>
+    <div class="grid grid-cols-2 gap-3">${fld('Date', `<input id="ex_d" type="date" class="inp" value="${today()}">`)}${fld('Note', '<input id="ex_n" class="inp" placeholder="optional">')}</div>`,
+    `<button class="btn" onclick="closeModal()">Cancel</button><button class="btn-p" onclick="saveExpenseForm()">Save expense</button>`);
+}
+function pickCat(el) { document.querySelectorAll('#ex_cats button').forEach(b => b.className = 'chip !py-1.5 !px-3 border bg-white border-slate-300 text-slate-700'); el.className = 'chip !py-1.5 !px-3 border bg-slate-900 text-white border-slate-900'; $('#ex_c').value = el.dataset.c; }
+function saveExpenseForm() { const a = +val('ex_a'); if (!(a > 0)) return toast('Type the amount.'); const steps = saveExpense({ date:val('ex_d') || today(), kind:val('ex_k'), cat:val('ex_c'), amount:a, acc:val('ex_acc'), note:val('ex_n') }); refresh(); showDone('Expense saved', steps); }
+
+/* ---------- Cash & bank ---------- */
+function pgAccounts() {
+  const acc = ui.accTab, [f, to] = periodRange(ui.accPeriod), all = moves().filter(x => x.acc === acc);
+  const open = (S.settings[acc + 'Open'] || 0) + all.filter(x => x.date < f).reduce((a, x) => a + x.inn - x.out, 0);
+  let bal = open; const rows = all.filter(x => x.date >= f && x.date <= to).map(x => { bal += x.inn - x.out; return { ...x, bal }; });
+  const [wf, wt] = periodRange('week'), salDue = S.labour.reduce((a, l) => a + Math.max(0, wages(l, wf, wt).due), 0);
+  return `
+  <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-4">${kpi('Cash in hand', rs(accBal('cash')), '', 'emerald')}${kpi('Bank', rs(accBal('bank')), '', 'sky')}${kpi('Customers owe', rs(totalOut()), '', 'amber')}${kpi('We owe suppliers', rs(totalPay()), '', 'rose')}${kpi('Salary due this week', rs(salDue), 'from attendance', 'slate')}</div>
+  <div class="flex flex-wrap items-center gap-2 mb-3">
+    <div class="flex gap-1 bg-white rounded-xl p-1 border"><button class="tab ${acc === 'cash' ? 'tab-on' : ''}" onclick="setUI('accTab','cash')">Cash book</button><button class="tab ${acc === 'bank' ? 'tab-on' : ''}" onclick="setUI('accTab','bank')">Bank book</button><a class="tab" href="#suppliers">Supplier accounts</a></div>
+    ${periodSel(ui.accPeriod, 'accPeriod')}
+    <button class="btn ml-auto edit-only" onclick="openTransfer()">${ic('bank', 'w-4 h-4')}Cash to bank / bank to cash</button></div>
+  <div class="card overflow-hidden"><div class="overflow-x-auto max-h-[65vh]"><table class="w-full"><thead class="sticky top-0"><tr><th class="th">Date</th><th class="th">Detail</th><th class="th text-right">In</th><th class="th text-right">Out</th><th class="th text-right">Balance</th></tr></thead><tbody>
+    <tr class="bg-slate-50"><td class="td" colspan="4"><b>Opening balance</b> (${fdate(f)})</td><td class="td text-right font-bold">${rs(open)}</td></tr>
+    ${rows.map(x => `<tr><td class="td whitespace-nowrap">${fdate(x.date)}</td><td class="td">${esc(x.desc)}</td><td class="td text-right text-emerald-700">${x.inn ? rs(x.inn) : ''}</td><td class="td text-right text-rose-600">${x.out ? rs(x.out) : ''}</td><td class="td text-right font-medium">${rs(x.bal)}</td></tr>`).join('')}
+    <tr class="bg-slate-50"><td class="td" colspan="2"><b>Closing balance</b></td><td class="td text-right text-emerald-700 font-semibold">${rs(sum(rows, 'inn'))}</td><td class="td text-right text-rose-600 font-semibold">${rs(sum(rows, 'out'))}</td><td class="td text-right font-bold">${rs(bal)}</td></tr>
+  </tbody></table></div></div>`;
+}
+function openTransfer() {
+  if (!need()) return;
+  modal('Move money', `${fld('Direction', '<select id="tr_dir" class="inp"><option value="cash>bank">Cash to Bank (deposit)</option><option value="bank>cash">Bank to Cash (withdraw)</option></select>')}${fld('Amount', '<input id="tr_a" type="number" class="inp">')}`,
+    `<button class="btn" onclick="closeModal()">Cancel</button><button class="btn-p" onclick="saveTransfer()">Save</button>`);
+}
+function saveTransfer() {
+  const a = +val('tr_a'); if (!(a > 0)) return toast('Type the amount.');
+  const [from, to] = val('tr_dir').split('>'); S.transfers.push({ id:uid(), date:today(), from, to, amount:a });
+  const steps = [`${rs(a)} moved from ${from === 'bank' ? 'Bank' : 'Cash'} to ${to === 'bank' ? 'Bank' : 'Cash'}`, 'Both books updated'];
+  log(steps.join(' > ')); save(); refresh(); showDone('Saved', steps);
+}
+
+/* ---------- Reports ---------- */
+function pgReports() {
+  const [f, to, lb] = periodRange(ui.repPeriod), st = stats(f, to), gross = st.total - st.cost, net = gross - st.fexp - st.salary - st.adv;
+  const pr = Object.entries(st.byProd).sort((a, b) => b[1].amount - a[1].amount), pmx = Math.max(1, ...pr.map(x => x[1].amount));
+  const cu = Object.entries(st.byCust).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  return `
+  <div class="flex flex-wrap items-center gap-2 mb-4">${periodSel(ui.repPeriod, 'repPeriod')}<span class="text-sm text-slate-500">${fdate(f)} - ${fdate(to)}</span>
+    <div class="ml-auto flex gap-2"><button class="btn" onclick="printReport()">${ic('print', 'w-4 h-4')}Print / PDF</button><button class="btn-p" onclick="sendReport('${f}','${to}','${lb}',false)">${ic('send', 'w-4 h-4')}Send to WhatsApp group</button></div></div>
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+    ${kpi('Sales', rs(st.total), `${st.bills} bills · ${num(st.sqft)} sq ft`, 'emerald')}${kpi('Cash / Bank / Udhaar', `${short(st.cashSale)} / ${short(st.bankSale)} / ${short(st.credit)}`, 'split of sales', 'slate')}
+    ${kpi('Received from customers', rs(st.received), 'old udhaar collected', 'sky')}${kpi('Purchases', rs(st.purch), '', 'slate')}
+    ${kpi('Factory expenses', rs(st.fexp), '', 'rose')}${kpi('Home expenses', rs(st.hexp), 'not counted in profit', 'amber')}
+    ${kpi('Labour paid', rs(st.salary + st.adv), `salary ${short(st.salary)} · advance ${short(st.adv)}`, 'rose')}
+    <div class="card p-4 bg-slate-900 text-white border-slate-900"><div class="text-xs text-slate-300">Estimated profit</div><div class="text-2xl font-bold mt-1 ${net >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${rs(net)}</div><div class="text-xs text-slate-400 mt-1">Sales - stone cost ${short(st.cost)} - factory exp - labour</div></div>
+  </div>
+  <div class="grid lg:grid-cols-3 gap-4">
+    <div class="card p-5 lg:col-span-2"><h3 class="font-semibold mb-3">Sales by stone</h3><div class="space-y-3">${pr.map(([pid, v]) => `<div><div class="flex justify-between text-sm"><span>${esc(prod(pid).name)} <span class="text-slate-400">· ${num(v.sqft)} sq ft</span></span><b>${rs(v.amount)}</b></div><div class="h-2 rounded-full bg-slate-100 mt-1"><div class="h-full rounded-full bg-emerald-500" style="width:${v.amount / pmx * 100}%"></div></div></div>`).join('') || '<div class="text-sm text-slate-500">No sales in this period.</div>'}</div></div>
+    <div class="card p-5"><h3 class="font-semibold mb-3">Top customers</h3>${cu.map(([cid, v]) => `<div class="flex justify-between text-sm py-1.5 border-t border-slate-100"><a class="hover:text-emerald-700" href="#customer/${cid}">${esc(cust(cid).name)}</a><b>${rs(v)}</b></div>`).join('') || '<div class="text-sm text-slate-500">-</div>'}
+      <h3 class="font-semibold mt-5 mb-2">Expenses</h3>${Object.entries(st.byCat).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div class="flex justify-between text-sm py-1 border-t border-slate-100"><span>${esc(k)}</span><span>${rs(v)}</span></div>`).join('') || '<div class="text-sm text-slate-500">-</div>'}</div>
+  </div>`;
+}
+
+/* ---------- Size calculator ---------- */
+function pgCalc() {
+  return `
+  <div class="max-w-4xl mx-auto grid md:grid-cols-2 gap-4">
+    <div class="card p-5 space-y-3" oninput="calcNow()" onchange="calcNow()">
+      <h3 class="font-semibold">Actual size</h3>
+      <div><label class="lbl">Length</label><div class="grid grid-cols-2 gap-2"><div class="relative"><input id="c_lf" type="number" inputmode="decimal" class="inp pr-10" value="6"><span class="absolute right-3 top-2 text-xs text-slate-400">feet</span></div><div class="relative"><input id="c_li" type="number" inputmode="decimal" class="inp pr-12" value="7"><span class="absolute right-3 top-2 text-xs text-slate-400">inch</span></div></div></div>
+      <div><label class="lbl">Width</label><div class="grid grid-cols-2 gap-2"><div class="relative"><input id="c_wf" type="number" inputmode="decimal" class="inp pr-10" value="1"><span class="absolute right-3 top-2 text-xs text-slate-400">feet</span></div><div class="relative"><input id="c_wi" type="number" inputmode="decimal" class="inp pr-12" value="11"><span class="absolute right-3 top-2 text-xs text-slate-400">inch</span></div></div></div>
+      <div class="grid grid-cols-2 gap-2">${fld('Pieces', '<input id="c_q" type="number" class="inp" value="10">')}${fld('Round up to next', `<select id="c_r" class="inp">${[1, 2, 3, 6].map(v => `<option value="${v}" ${v == S.settings.round ? 'selected' : ''}>${v} inch</option>`).join('')}</select>`)}</div>
+      ${fld('Stone (fills rate)', `<select id="c_p" class="inp" onchange="document.getElementById('c_rate').value=S.products.find(x=>x.id===this.value).rate">${S.products.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select>`)}
+      ${fld('Rate / sq ft', `<input id="c_rate" type="number" class="inp" value="${S.products[0].rate}">`)}
+    </div>
+    <div class="card p-5" id="calcOut"></div>
+  </div>`;
+}
+AFTER.calc = () => calcNow();
+function calcNow() {
+  const L = (+val('c_lf') || 0) * 12 + (+val('c_li') || 0), W = (+val('c_wf') || 0) * 12 + (+val('c_wi') || 0), q = +val('c_q') || 0, st = +val('c_r') || 3, rate = +val('c_rate') || 0;
+  const bl = roundUp(L, st), bw = roundUp(W, st), a = L * W / 144 * q, b = bl * bw / 144 * q;
+  $('#calcOut').innerHTML = `<h3 class="font-semibold mb-3">Result</h3>
+    <div class="grid grid-cols-2 gap-3">
+      <div class="rounded-xl bg-slate-50 p-3"><div class="text-xs text-slate-500">Actual size</div><div class="font-bold text-lg">${L} x ${W}"</div><div class="text-xs text-slate-500">${ftin(L)} x ${ftin(W)}</div></div>
+      <div class="rounded-xl bg-amber-50 p-3"><div class="text-xs text-amber-700">Billing size</div><div class="font-bold text-lg">${bl} x ${bw}"</div><div class="text-xs text-amber-700">${ftin(bl)} x ${ftin(bw)}</div></div>
+      <div class="rounded-xl bg-slate-50 p-3"><div class="text-xs text-slate-500">Actual sq ft (${q} pcs)</div><div class="font-bold text-lg">${num(a)}</div></div>
+      <div class="rounded-xl bg-amber-50 p-3"><div class="text-xs text-amber-700">Billing sq ft (${q} pcs)</div><div class="font-bold text-lg">${num(b)}</div></div>
+    </div>
+    <div class="mt-3 rounded-xl bg-emerald-50 p-4 flex justify-between items-center"><div><div class="text-xs text-emerald-700">Amount at ${rs(rate)} / sq ft</div><div class="text-2xl font-bold text-emerald-700">${rs(b * rate)}</div></div><div class="text-right text-xs text-emerald-800">Extra billed<br><b>${num(b - a)} sq ft</b></div></div>
+    <p class="text-xs text-slate-500 mt-3">Billing size = actual size rounded up to the next ${st}". Labour cuts the actual size; the customer is billed on the billing size. The same calculator runs inside every bill by itself.</p>`;
+}
+
+/* ---------- AI agent & WhatsApp ---------- */
+function pgAssistant() {
+  const examples = ['Ahmed ko 120 feet Black Galaxy 650 cash', 'Bilal ko 6 piece 48x24 Tan Brown udhaar delivery 1500', 'Ahmed Builders se 50 hazar wasool bank', 'Bijli ka bill 48000 factory kharcha', 'Ghar ka kharcha 3500 sabzi', 'Aslam absent baqi sab present', 'Rafiq ko 2000 advance', 'Mardan Marble Mills se 500 feet Botticino 240 rupay khareeda', 'Usman Traders ka hisaab', 'Aaj ki report', 'Badal stock'];
+  return `
+  <div class="grid lg:grid-cols-2 gap-4">
+    <div class="card flex flex-col h-[calc(100vh-190px)] min-h-[520px] overflow-hidden">
+      <div class="px-4 py-3 border-b flex items-center gap-3"><div class="w-9 h-9 rounded-full bg-emerald-600 text-white grid place-items-center">${ic('chat', 'w-5 h-5')}</div>
+        <div class="flex-1"><div class="font-semibold">AI Agent</div><div class="text-xs text-slate-500">Type or speak in Roman Urdu / Urdu - it fills the ERP for you</div></div>
+        <select class="inp !w-auto !py-1 text-xs" onchange="S.settings.voiceLang=this.value;save()" title="Voice language"><option value="en-IN" ${S.settings.voiceLang !== 'ur-PK' ? 'selected' : ''}>Voice: Roman Urdu</option><option value="ur-PK" ${S.settings.voiceLang === 'ur-PK' ? 'selected' : ''}>Voice: Urdu</option></select></div>
+      <div id="msgs_ai" class="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-50"></div>
+      <div class="px-3 pt-2 flex gap-1.5 overflow-x-auto">${examples.map(e => `<button class="chip bg-slate-100 text-slate-700 hover:bg-slate-200 !py-1" onclick="document.getElementById('in_ai').value=this.textContent;send('ai')">${esc(e)}</button>`).join('')}</div>
+      <div class="p-3 flex gap-2"><button id="mic_ai" class="btn !px-3" onclick="mic('ai')" title="Speak">${ic('mic')}</button><input id="in_ai" class="inp" placeholder="e.g. Ahmed ko 120 feet Black Galaxy 650 cash" onkeydown="if(event.key==='Enter')send('ai')"><button class="btn-p !px-3" onclick="send('ai')">${ic('send')}</button></div>
+    </div>
+    <div class="card flex flex-col h-[calc(100vh-190px)] min-h-[520px] overflow-hidden">
+      <div class="px-4 py-3 bg-[#075e54] text-white flex items-center gap-3"><div class="w-9 h-9 rounded-full bg-white/20 grid place-items-center">${ic('users', 'w-5 h-5')}</div>
+        <div class="flex-1 min-w-0"><div class="font-semibold truncate">${esc(S.settings.group)}</div><div class="text-xs text-white/70 truncate">WhatsApp group · 6 members · report every day at ${clock(new Date('2000-01-01T' + S.settings.reportTime))}</div></div>
+        <button class="text-xs bg-white/15 hover:bg-white/25 rounded-lg px-2.5 py-1.5" onclick="sendReport(today(),today(),'Today',false)">Send report now</button></div>
+      <div id="msgs_wa" class="flex-1 overflow-y-auto p-4 space-y-2 wa-bg"></div>
+      <div class="px-3 py-2 text-[11px] text-slate-500 bg-[#f0f2f5]">Demo preview of the WhatsApp group. Only the 2 authorised numbers can enter data by WhatsApp; the other 4 get reports only.</div>
+      <div class="p-2.5 flex gap-2 bg-[#f0f2f5]"><button id="mic_wa" class="w-10 h-10 shrink-0 rounded-full bg-white grid place-items-center text-slate-600" onclick="mic('wa')" title="Voice note">${ic('mic')}</button><input id="in_wa" class="inp !rounded-full" placeholder="Message as ${esc(me().name)}..." onkeydown="if(event.key==='Enter')send('wa')"><button class="w-10 h-10 shrink-0 rounded-full bg-[#00a884] text-white grid place-items-center" onclick="send('wa')">${ic('send', 'w-4 h-4')}</button></div>
+    </div>
+  </div>`;
+}
+AFTER.assistant = () => { renderChat('ai'); renderChat('wa'); };
+const fmt = s => esc(s).replace(/\*([^*\n]+)\*/g, '<b>$1</b>');
+function renderChat(ch) {
+  const box = $('#msgs_' + ch); if (!box) return;
+  const list = ch === 'ai' ? S.chat : S.wa;
+  box.innerHTML = list.map((m, i) => {
+    const mine = m.who === 'me';
+    const bg = ch === 'wa' ? (mine ? 'bg-[#d9fdd3]' : 'bg-white') : (mine ? 'bg-emerald-600 text-white' : 'bg-white border border-slate-200');
+    let h = `<div class="flex ${mine ? 'justify-end' : 'justify-start'}"><div class="max-w-[88%] rounded-2xl px-3 py-2 text-sm shadow-sm ${bg}">`;
+    if (m.name) h += `<div class="text-[11px] font-semibold ${mine ? (ch === 'wa' ? 'text-emerald-800' : 'text-emerald-100') : 'text-[#00a884]'}">${esc(m.name)}</div>`;
+    h += `<div class="whitespace-pre-wrap break-words">${fmt(m.text)}</div>`;
+    if (m.lines) h += `<div class="mt-2 rounded-lg bg-slate-50 border border-slate-200 p-2 space-y-0.5 text-slate-700 text-[13px]">${m.lines.map(l => `<div>${esc(l)}</div>`).join('')}</div>`;
+    if (m.pid) {
+      if (m.status === 'pending') h += `<div class="mt-2 flex gap-2"><button class="btn-p !py-1 text-xs" onclick="decide('${ch}',${i},true)">${ic('check', 'w-3.5 h-3.5')}Haan, save karo</button><button class="btn !py-1 text-xs" onclick="decide('${ch}',${i},false)">Cancel</button></div>`;
+      else h += `<div class="mt-1 text-xs font-medium ${m.status === 'saved' ? 'text-emerald-700' : 'text-slate-500'}">${m.status === 'saved' ? 'Saved' : m.status === 'expired' ? 'Expired - please send again' : 'Cancelled'}</div>`;
+    }
+    h += `<div class="text-[10px] text-right opacity-60 mt-1">${clock(m.time)}</div></div></div>`;
+    return h;
+  }).join('');
+  box.scrollTop = box.scrollHeight;
+}
+function send(ch) {
+  const inp = $('#in_' + ch), text = (inp.value || '').trim(); if (!text) return;
+  inp.value = '';
+  const list = ch === 'ai' ? S.chat : S.wa;
+  list.push({ who:'me', name: ch === 'wa' ? me().name : '', text, time:Date.now() });
+  const r = understand(text), bot = ch === 'wa' ? 'Factory ERP Bot' : '';
+  if (r.kind === 'info') list.push({ who:'bot', name:bot, text:r.text, time:Date.now() });
+  else {
+    if (!canEdit()) list.push({ who:'bot', name:bot, text:`${me().name} sirf reports dekh sakte hain. Entry sirf 2 authorised users kar sakte hain.`, time:Date.now() });
+    else { const pid = uid(); PENDING[pid] = r; list.push({ who:'bot', name:bot, text:r.ask, lines:r.lines, pid, status:'pending', time:Date.now() }); }
+  }
+  save(); renderChat(ch);
+}
+function decide(ch, idx, yes) {
+  const list = ch === 'ai' ? S.chat : S.wa, m = list[idx], a = PENDING[m.pid], bot = ch === 'wa' ? 'Factory ERP Bot' : '';
+  if (!a) { m.status = 'expired'; save(); renderChat(ch); return; }
+  if (yes) {
+    if (!need()) return;
+    const steps = a.apply(); m.status = 'saved';
+    list.push({ who:'bot', name:bot, text:'Ho gaya. Ye sab khud update ho gaya:\n' + steps.map(s => '- ' + s).join('\n'), time:Date.now() });
+  } else { m.status = 'cancelled'; list.push({ who:'bot', name:bot, text:'Theek hai, entry cancel kar di.', time:Date.now() }); }
+  delete PENDING[m.pid]; save(); renderChat(ch);
+}
+
+/* voice */
+let rec = null, recOn = false;
+function mic(ch) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return toast('Voice works in Google Chrome on laptop or Android.');
+  if (recOn && rec) { rec.stop(); return; }
+  rec = new SR(); rec.lang = S.settings.voiceLang || 'en-IN'; rec.interimResults = true; rec.continuous = false;
+  const inp = $('#in_' + ch), btn = $('#mic_' + ch);
+  rec.onresult = e => { let s = ''; for (const r of e.results) s += r[0].transcript; inp.value = s; };
+  rec.onend = () => { recOn = false; btn.classList.remove('!bg-rose-600', '!text-white', 'animate-pulse'); if (inp.value.trim()) send(ch); };
+  rec.onerror = e => toast('Mic: ' + (e.error === 'not-allowed' ? 'please allow the microphone' : e.error));
+  recOn = true; btn.classList.add('!bg-rose-600', '!text-white', 'animate-pulse'); toast('Listening... boliye'); rec.start();
+}
+
+/* ---------- the understanding part (Roman Urdu / Urdu / English) ---------- */
+const UR = { 'غیر حاضر':'absent', 'نقد':'naqad', 'ادھار':'udhar', 'خرچہ':'kharcha', 'خرچ':'kharcha', 'روپے':'rupay', 'فٹ':'feet', 'کو':'ko', 'سے':'se', 'وصول':'wasool', 'حاضر':'present',
+  'چھٹی':'chutti', 'ہزار':'hazar', 'لاکھ':'lakh', 'گھر':'ghar', 'بجلی':'bijli', 'بینک':'bank', 'ایڈوانس':'advance', 'رپورٹ':'report', 'اسٹاک':'stock', 'سٹاک':'stock', 'حساب':'hisab', 'آج':'aaj', 'سب':'sab', 'باقی':'baqi', 'فیکٹری':'factory', 'کیش':'cash' };
+const PKEYS = { p1:['galaxy'], p2:['jet'], p3:['tan', 'brown'], p4:['ziarat', 'white'], p5:['botticino', 'boticino', 'bottocino'], p6:['sunny', 'grey', 'gray'], p7:['verona'], p8:['badal'] };
+const STOP = new Set(['and', 'the', 'builders', 'construction', 'traders', 'house', 'contractor', 'interiors', 'customer', 'mills', 'supply', 'stone', 'marble', 'granite', 'importers', 'developers', 'walk', 'phase', 'town', 'road', 'block', 'plaza', 'site']);
+function normalize(raw) {
+  let t = ' ' + String(raw).toLowerCase() + ' ';
+  t = t.replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+  Object.entries(UR).forEach(([u, r]) => { t = t.split(u).join(' ' + r + ' '); });
+  t = t.replace(/(\d),(\d)/g, '$1$2').replace(/[،,.!?]+(?=\s|$)/g, ' ');
+  t = t.replace(/(\d+(?:\.\d+)?)\s*(lakh|lac|laakh)\b/g, (m, n) => ' ' + Math.round(n * 100000) + ' ');
+  t = t.replace(/(\d+(?:\.\d+)?)\s*(hazar|hazaar|hajar|thousand|k)\b/g, (m, n) => ' ' + Math.round(n * 1000) + ' ');
+  return t.replace(/\s+/g, ' ');
+}
+const grab = (t, re) => { const m = t.match(re); return m ? parseFloat(m[1]) : null; };
+function findProduct(t) {
+  let best = null, score = 0;
+  S.products.forEach(p => {
+    const keys = PKEYS[p.id] || p.name.toLowerCase().split(/\s+/).filter(w => w.length > 3 && !['marble', 'granite'].includes(w));
+    let s = 0; keys.forEach(k => { if (t.includes(k)) s += k.length; });
+    if (s > score) { score = s; best = p; }
+  });
+  return best;
+}
+function findByName(list, t) {
+  let best = null, score = 0;
+  list.forEach(x => x.name.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(w => w.length > 2 && !STOP.has(w)).forEach(w => {
+    if (new RegExp('\\b' + w + '\\b').test(t) && w.length > score) { score = w.length; best = x; }
+  }));
+  return best;
+}
+const act = (ask, lines, apply) => ({ kind:'action', ask, lines, apply });
+const cap = s => s.replace(/\b[a-z]/g, c => c.toUpperCase());
+const HELP = 'Aap aise likhein ya bolein:\n- Ahmed ko 120 feet Black Galaxy 650 cash\n- Bilal ko 6 piece 48x24 Tan Brown udhaar, delivery 1500\n- Ahmed Builders se 50 hazar wasool bank\n- Bijli ka bill 48000 factory kharcha\n- Ghar ka kharcha 3500 sabzi\n- Aslam absent, baqi sab present\n- Rafiq ko 2000 advance\n- Mardan Marble Mills se 500 feet Botticino 240 rupay khareeda\n- Usman Traders ka hisaab\n- Aaj ki report / Badal stock / galla kitna hai';
+
+function understand(raw) {
+  const t = normalize(raw), has = re => re.test(t);
+  const date = has(/\b(kal|yesterday)\b/) ? addDays(today(), -1) : today();
+  const nums = (t.match(/\d+(?:\.\d+)?/g) || []).map(Number), big = nums.length ? Math.max(...nums) : 0;
+  const acc = has(/\b(bank|online|transfer|cheque|check|jazzcash|easypaisa|account)\b/) ? 'bank' : 'cash';
+  const labs = S.labour.filter(l => new RegExp('\\b' + l.name.toLowerCase() + '\\b').test(t));
+  const sqft = grab(t, /(\d+(?:\.\d+)?)\s*(?:sq\.?\s?ft|sqft|square feet|sq feet|feet|foot|fit|fut|ft)\b/);
+  const sz = t.match(/(\d+(?:\.\d+)?)\s*(?:x|\*|by|into)\s*(\d+(?:\.\d+)?)/);
+  const product = findProduct(t), customer = findByName(S.customers, t), supplier = findByName(S.suppliers, t);
+  const dl = date !== today() ? ` (kal, ${fdate(date)})` : '';
+
+  if (has(/\b(help|madad|kya kar sakte|kaise)\b/)) return { kind:'info', text:HELP };
+  if (has(/\b(report|summary|aaj ki sale|aj ki sale|kitni sale|sale kitni|aaj ka hisab|aj ka hisab)\b/)) return { kind:'info', text:genReport(date, date, date === today() ? 'Aaj' : 'Kal') };
+
+  // advance to labour
+  if (labs.length && has(/\b(advance|peshgi|adv)\b/) && big) {
+    const l = labs[0];
+    return act('Ye advance save karun?', [`Worker: ${l.name}`, `Advance: ${rs(big)} (cash)`, `Date: ${fdate(date)}`], () => saveAdvance({ date, labourId:l.id, amount:big }));
+  }
+  // attendance
+  const AB = /(absent|chutti|chhutti|chhuti|nahi aaya|nahi aya|nahin aaya|ghair|leave|off)/, HF = /(half|adha|aadha)/, PR = /(present|hazir|haazir|aaya|aya|aa gaya|agaya)/;
+  const statusOf = s => AB.test(s) ? 'A' : HF.test(s) ? 'H' : PR.test(s) ? 'P' : null;
+  const allWord = /\b(sab|sare|saare|all|baqi|baki|baaki|everyone)\b/;
+  if ((has(AB) || has(HF) || has(PR)) && (labs.length || has(allWord)) && !sqft && !customer) {
+    const map = {}, pos = labs.map(l => ({ l, i: t.indexOf(l.name.toLowerCase()) })).sort((a, b) => a.i - b.i);
+    const am = t.match(allWord);
+    if (am) { const st = statusOf(t.slice(am.index)) || statusOf(t); if (st) S.labour.forEach(l => map[l.id] = st); }
+    pos.forEach((p, k) => {
+      const end = Math.min(...[k + 1 < pos.length ? pos[k + 1].i : t.length, am && am.index > p.i ? am.index : t.length]);
+      map[p.l.id] = statusOf(t.slice(p.i, end)) || statusOf(t.slice(p.i)) || statusOf(t) || 'P';
+    });
+    const L = { P:'Present', H:'Half day', A:'Absent' };
+    const lines = Object.entries(map).map(([id, s]) => `${lab(id).name}: ${L[s]}`);
+    return act(`Haazri${dl} - ye save karun?`, lines, () => saveAttendance(date, map));
+  }
+  // purchase from supplier
+  if (supplier && (sqft || sz) && product) {
+    const q = sqft || 0, rate = grab(t, /(\d+(?:\.\d+)?)\s*(?:rupay|rupaye|rupee|rupees|rupe|rs|ka|ke|per|rate)\b/) || nums.find(n => n !== q && n < 5000) || product.cost;
+    const amount = Math.round(q * rate), paid = has(/\b(cash|naqad|naqd|paid|ada|de diye|diye)\b/) || acc === 'bank' ? amount : 0;
+    return act(`Purchase${dl} - ye save karun?`, [`Supplier: ${supplier.name}`, `Stone: ${product.name}`, `${num(q)} sq ft x ${rs(rate)} = ${rs(amount)}`, paid ? `Paid now from ${acc === 'bank' ? 'Bank' : 'Cash'}` : 'Payment: on account (udhaar)'],
+      () => savePurchase({ date, supplierId:supplier.id, productId:product.id, sqft:q, rate, amount, paid, acc }));
+  }
+  // pay supplier
+  if (supplier && !sqft && big && has(/\b(diye|diya|de diye|bheje|bheja|payment|ada|paid|pay)\b/)) {
+    return act(`Supplier payment${dl} - ye save karun?`, [`Supplier: ${supplier.name}`, `Amount: ${rs(big)} from ${acc === 'bank' ? 'Bank' : 'Cash'}`], () => saveSupPay({ date, supplierId:supplier.id, amount:big, acc }));
+  }
+  // expense
+  if (big && !sqft && !sz && !customer && (has(/\b(kharcha|kharch|kharchay|kharche|expense)\b/) || has(/\b(bijli|diesel|petrol|chai|khana|kiraya|rent|sabzi|rashan|fees|fee|gas|blade|disc|repair|dawai|medicine|bill)\b/))) {
+    const CM = [[/bijli|electric|wapda|lesco/, 'Electricity'], [/diesel|petrol|fuel/, 'Diesel/Fuel'], [/chai|khana|food|lunch/, 'Tea & Food'], [/blade|disc|cutter/, 'Cutting blades'], [/repair|mistri|machine/, 'Machine repair'], [/kiraya|rent/, 'Rent'], [/transport|rickshaw|loader|gari|gaari/, 'Transport'], [/sabzi|rashan|grocery|doodh|milk/, 'Grocery'], [/fees|fee|school/, 'School fees'], [/gas/, 'Gas/Electric bill'], [/dawai|medicine|doctor|medical/, 'Medical']];
+    let cat = 'Other'; for (const [re, c] of CM) if (re.test(t)) { cat = c; break; }
+    let kind = has(/\b(ghar|gher|home)\b/) || ['Grocery', 'School fees', 'Medical'].includes(cat) ? 'home' : 'factory';
+    if (has(/\bfactory\b/)) kind = 'factory';
+    if (kind === 'home' && cat === 'Electricity') cat = 'Gas/Electric bill';
+    if (!CATS[kind].includes(cat)) cat = 'Other';
+    return act(`${kind === 'home' ? 'Ghar' : 'Factory'} ka kharcha${dl} - ye save karun?`, [`Type: ${kind === 'home' ? 'Home expense' : 'Factory expense'}`, `Category: ${cat}`, `Amount: ${rs(big)} from ${acc === 'bank' ? 'Bank' : 'Cash'}`],
+      () => saveExpense({ date, kind, cat, amount:big, acc, note:String(raw).slice(0, 60) }));
+  }
+  // payment received from customer
+  if (customer && !sqft && !sz && big && has(/\b(wasool|wasul|mila|mile|mili|received|receive|jama|payment|de gaya|de gya|diye|diya|aaye|aaya|aya|aayi|bheje)\b/)) {
+    const st = findByName(customer.sites || [], t);
+    return act(`Payment${dl} - ye save karun?`, [`Customer: ${customer.name}${st ? ' (' + st.name + ')' : ''}`, `Amount: ${rs(big)} in ${acc === 'bank' ? 'Bank' : 'Cash'}`, `Balance after: ${rs(custBal(customer.id) - big)}`],
+      () => saveReceipt({ date, customerId:customer.id, siteId:st ? st.id : '', amount:big, acc, note:'AI entry' }));
+  }
+  // sale
+  if ((sqft || sz) && (product || customer)) {
+    if (!product) return { kind:'info', text:'Kaunsa patthar? Jaise: ' + S.products.slice(0, 4).map(p => p.name).join(', ') + '. Dobara likhein.' };
+    let name = '', c = customer;
+    if (!c) { const w = t.trim().split(' '), k = w.indexOf('ko'); let j = k - 1; while (j >= 0 && ['sahab', 'sahib', 'bhai', 'ji', 'saab'].includes(w[j])) j--; name = j >= 0 && /^[a-z]{3,}$/.test(w[j]) && !['aaj', 'kal'].includes(w[j]) ? cap(w[j]) : ''; }
+    if (!c && !name) c = S.customers.find(x => x.walkin);
+    const st = c ? findByName(c.sites || [], t) : null;
+    const it = { productId:product.id, finish:'Plain' };
+    const without = n => nums.filter(x => x !== n);
+    let rate = grab(t, /(\d+(?:\.\d+)?)\s*(?:rupay|rupaye|rupee|rupees|rupe|rs|ka foot|ka fit|ke hisab|per foot|per ft|rate|wala)\b/) || grab(t, /(?:rate|rs|@)\s*(\d+(?:\.\d+)?)/);
+    const delivery = grab(t, /delivery\s*(?:charges?)?\s*(\d+)/) || grab(t, /(\d+)\s*delivery/) || 0;
+    const discount = grab(t, /(?:discount|chhoot|chhot|riayat|kam)\s*(\d+)/) || grab(t, /(\d+)\s*(?:discount|chhoot|riayat|kam)/) || 0;
+    if (sz) { it.al = +sz[1]; it.aw = +sz[2]; it.qty = grab(t, /(\d+)\s*(?:slab|slabs|piece|pieces|pcs|pc|tukde|tukray|nag|patthar)\b/) || 1; }
+    else { it.direct = true; it.sqft = sqft; it.qty = 1; it.al = 0; it.aw = 0; }
+    if (!rate) { const used = [sqft, delivery, discount, it.qty, sz ? +sz[1] : null, sz ? +sz[2] : null]; rate = nums.find(n => !used.includes(n) && n >= 50 && n < 5000) || product.rate; }
+    it.rate = rate; calcItem(it);
+    const method = has(/\b(udhar|udhaar|udhaar|credit|baad mein|baad me|khata)\b/) ? 'credit' : acc === 'bank' ? 'bank' : 'cash';
+    const total = Math.max(0, it.amount + delivery - discount);
+    const lines = [`Customer: ${c ? c.name : name + ' (new customer)'}${st ? ' - ' + st.name : ''}`, `Stone: ${product.name}`,
+      sz ? `Size: ${it.al} x ${it.aw}" x ${it.qty} pcs - billing ${it.bl} x ${it.bw}" = ${num(it.sqft)} sq ft` : `Quantity: ${num(it.sqft)} sq ft`,
+      `Rate: ${rs(rate)} / sq ft = ${rs(it.amount)}`];
+    if (delivery) lines.push(`Delivery: ${rs(delivery)}`); if (discount) lines.push(`Discount: ${rs(discount)}`);
+    lines.push(`Total: ${rs(total)} - ${METHOD_L[method]}`);
+    return act(`Naya bill${dl} - ye save karun?`, lines, () => {
+      let cc = c; if (!cc) { cc = { id:uid(), name, phone:'', sites:[] }; S.customers.push(cc); log(`New customer added by AI: ${name}`); }
+      const item = { productId:it.productId, al:it.al, aw:it.aw, qty:it.qty, bl:it.bl, bw:it.bw, asq:it.asq, sqft:it.sqft, rate:it.rate, amount:it.amount, finish:'Plain' };
+      return saveSale({ date, customerId:cc.id, siteId:st ? st.id : '', items:[item], sub:it.amount, delivery, discount, total, method, payAcc:method === 'bank' ? 'bank' : 'cash', paid:method === 'credit' ? 0 : total });
+    });
+  }
+  // ledger question
+  if (customer && has(/\b(hisab|hisaab|khata|ledger|balance|baqaya|baqi|baki|kitna|kitne|udhar|udhaar|statement)\b/)) {
+    const b = custBal(customer.id), lastR = S.receipts.filter(r => r.customerId === customer.id).slice(-1)[0];
+    return { kind:'info', text:`*${customer.name}* ka baqaya: *${rs(b)}*\n` + (customer.sites || []).map(s => `- ${s.name}: ${rs(custBal(customer.id, s.id))}`).join('\n') + (lastR ? `\nAakhri payment: ${rs(lastR.amount)} on ${fdate(lastR.date)}` : '') };
+  }
+  if (has(/\bstock\b/)) {
+    if (product) return { kind:'info', text:`*${product.name}*: ${num(stockOf(product.id))} sq ft stock mein hai${stockOf(product.id) < product.min ? ' (kam hai, order karna chahiye)' : ''}.` };
+    return { kind:'info', text:'*Stock*\n' + S.products.map(p => `- ${p.name}: ${num(stockOf(p.id))} sq ft${stockOf(p.id) < p.min ? ' (kam)' : ''}`).join('\n') };
+  }
+  if (has(/\b(cash|galla|gala|bank|paise|paisa)\b/)) return { kind:'info', text:`Galla (cash): *${rs(accBal('cash'))}*\nBank: *${rs(accBal('bank'))}*\nCustomers ki taraf: ${rs(totalOut())}\nSuppliers ko dena: ${rs(totalPay())}` };
+  return { kind:'info', text:'Maaf kijiye, ye samajh nahi aaya.\n\n' + HELP };
+}
+
+/* ---------- daily WhatsApp report ---------- */
+function genReport(from, to, label) {
+  const st = stats(from, to), low = lowStock(), open = S.sales.filter(b => b.status !== 'Delivered').length;
+  const att = from === to ? Object.values(S.att[from] || {}) : [];
+  return `*${S.settings.name} - ${label === 'Aaj' || label === 'Today' ? 'Daily report' : 'Report (' + label + ')'}*\n${from === to ? longDate(from) : fdate(from) + ' - ' + fdate(to)}\n\n` +
+    `*Sales:* ${st.bills} bills · ${num(st.sqft)} sq ft · ${rs(st.total)}\n  Cash ${rs(st.cashSale)} | Bank ${rs(st.bankSale)} | Udhaar ${rs(st.credit)}\n` +
+    `*Received from customers:* ${rs(st.received)}\n*Expenses:* Factory ${rs(st.fexp)} | Home ${rs(st.hexp)}\n` +
+    (st.purch ? `*Purchases:* ${rs(st.purch)}\n` : '') + (st.salary + st.adv ? `*Labour paid:* ${rs(st.salary + st.adv)}\n` : '') +
+    `*Cash in hand:* ${rs(accBal('cash', to))} | *Bank:* ${rs(accBal('bank', to))}\n` +
+    (att.length ? `*Labour:* ${att.filter(x => x === 'P').length} present, ${att.filter(x => x === 'H').length} half, ${att.filter(x => x === 'A').length} absent\n` : '') +
+    `*Customers owe:* ${rs(totalOut())}\n*Orders at factory:* ${open}\n` + (low.length ? `*Low stock:* ${low.map(p => `${p.name} (${num(stockOf(p.id))})`).join(', ')}` : '*Stock:* all OK');
+}
+function sendReport(from, to, label, auto) {
+  S.wa.push({ who:'bot', name:'Factory ERP Bot', text:genReport(from, to, label), time:Date.now() });
+  if (auto) S.lastReport = to;
+  log(auto ? `Daily report sent by itself to WhatsApp group "${S.settings.group}" at ${clock(Date.now())}` : `Report sent to WhatsApp group "${S.settings.group}" by ${me().name}`);
+  save(); updateChip(); renderChat('wa');
+  toast(`Report sent to "${S.settings.group}" (demo preview)`);
+}
+function checkAuto() {
+  const now = new Date(), t = today(), [h, m] = S.settings.reportTime.split(':').map(Number);
+  if (S.settings.auto.report && S.lastReport !== t && (now.getHours() > h || (now.getHours() === h && now.getMinutes() >= m))) sendReport(t, t, 'Today', true);
+  if (S.settings.auto.reminders && now.getDay() === 1 && S.lastRemind !== t) {
+    const n = S.customers.filter(c => custBal(c.id) > 0 && !c.walkin).length; S.lastRemind = t;
+    log(`Monday udhaar reminders prepared for ${n} customers (WhatsApp)`); save();
+  }
+  updateChip();
+}
+
+/* ---------- WhatsApp messages to customers ---------- */
+function waModal(title, text) {
+  modal(title, `<div class="wa-bg rounded-xl p-4"><div class="bg-[#d9fdd3] rounded-xl px-3 py-2 text-sm whitespace-pre-wrap shadow-sm">${fmt(text)}</div></div>
+    <p class="text-xs text-slate-500">In the full system this goes out by itself from your WhatsApp Business number. In the demo you can open it in WhatsApp and pick the contact.</p>`,
+    `<button class="btn" onclick="closeModal()">Close</button><a class="btn-p" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(text.replace(/\*/g, '*'))}">${ic('send', 'w-4 h-4')}Open in WhatsApp</a>`);
+}
+function remind(cid) {
+  const c = cust(cid), b = custBal(cid);
+  log(`Udhaar reminder prepared for ${c.name} (${rs(b)})`); save();
+  waModal(`Reminder to ${esc(c.name)}`, `Assalam o Alaikum ${c.name},\n${S.settings.name} mein aap ka baqaya *${rs(b)}* hai.\n` + (c.sites || []).filter(s => custBal(cid, s.id) > 0).map(s => `- ${s.name}: ${rs(custBal(cid, s.id))}`).join('\n') + `\nMeharbani kar ke jald ada kar dein. Shukriya.\n${S.settings.phone}`);
+}
+function waBill(id) {
+  const b = S.sales.find(x => x.id === id), c = cust(b.customerId);
+  waModal(`Bill #${b.no} on WhatsApp`, `*${S.settings.name}*\nBill #${b.no} · ${fdate(b.date)}\n${c.name}\n\n` + b.items.map(i => `${prod(i.productId).name}: ${num(i.sqft)} sq ft x ${rs(i.rate)} = ${rs(i.amount)}`).join('\n') +
+    (b.delivery ? `\nDelivery: ${rs(b.delivery)}` : '') + (b.discount ? `\nDiscount: -${rs(b.discount)}` : '') + `\n*Total: ${rs(b.total)}*\nPaid: ${rs(b.paid)}\nTotal balance now: *${rs(custBal(c.id))}*\nShukriya!`);
+}
+
+/* ---------- printing (Print or Save as PDF) ---------- */
+function printDoc(inner) {
+  $('#printArea').innerHTML = `<div class="text-[12px] text-black font-sans"><div class="flex justify-between items-start border-b-2 border-black pb-2 mb-4"><div><div class="text-2xl font-bold">${esc(S.settings.name)}</div><div>${esc(S.settings.city)} · ${esc(S.settings.phone)}</div></div><div class="text-right text-[10px]">Printed ${new Date().toLocaleString('en-GB')}</div></div>${inner}</div>`;
+  setTimeout(() => window.print(), 80);
+}
+const ptable = (heads, rows, right = []) => `<table class="w-full border-collapse mb-3"><thead><tr>${heads.map((h, i) => `<th class="border border-black px-2 py-1 bg-gray-100 ${right.includes(i) ? 'text-right' : 'text-left'}">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, i) => `<td class="border border-black px-2 py-1 ${right.includes(i) ? 'text-right' : ''}">${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+function printBill(id) {
+  const b = S.sales.find(x => x.id === id), c = cust(b.customerId), st = siteOf(b.customerId, b.siteId);
+  printDoc(`<div class="flex justify-between mb-3"><div><div class="text-lg font-bold">BILL #${b.no}</div><div>Date: ${fdate(b.date)}</div></div><div class="text-right"><div class="font-bold">${esc(c.name)}</div><div>${esc(c.phone || '')}</div>${st ? `<div>Site: ${esc(st.name)}</div>` : ''}</div></div>` +
+    ptable(['#', 'Stone', 'Actual size', 'Billing size', 'Pcs', 'Sq ft', 'Rate', 'Amount'], b.items.map((i, k) => [k + 1, esc(prod(i.productId).name), i.al ? `${i.al} x ${i.aw}"` : '-', i.al ? `${i.bl} x ${i.bw}"` : '-', i.qty, num(i.sqft), rs(i.rate), rs(i.amount)]), [4, 5, 6, 7]) +
+    `<div class="ml-auto w-64 space-y-1"><div class="flex justify-between"><span>Stone amount</span><span>${rs(b.sub)}</span></div>${b.delivery ? `<div class="flex justify-between"><span>Delivery</span><span>${rs(b.delivery)}</span></div>` : ''}${b.discount ? `<div class="flex justify-between"><span>Discount</span><span>- ${rs(b.discount)}</span></div>` : ''}
+     <div class="flex justify-between font-bold text-base border-t border-black pt-1"><span>Total</span><span>${rs(b.total)}</span></div><div class="flex justify-between"><span>Paid (${METHOD_L[b.method]})</span><span>${rs(b.paid)}</span></div><div class="flex justify-between font-bold"><span>Total balance of customer</span><span>${rs(custBal(c.id))}</span></div></div>
+     <div class="mt-12 flex justify-between"><div>Customer signature ____________</div><div>For ${esc(S.settings.name)} ____________</div></div>`);
+}
+function orderSheetHTML(b) {
+  const c = cust(b.customerId), st = siteOf(b.customerId, b.siteId);
+  return `<div class="mb-6" style="page-break-after:always"><div class="flex justify-between mb-2"><div><div class="text-lg font-bold">LABOUR ORDER SHEET #${b.no}</div><div>Order date: ${fdate(b.date)}</div></div><div class="text-right"><div class="font-bold">${esc(c.name)}</div>${st ? `<div>Site: ${esc(st.name)}</div>` : ''}</div></div>` +
+    ptable(['#', 'Stone', 'Cutting size (actual)', 'In feet', 'Pieces', 'Finishing', 'Done'], b.items.map((i, k) => [k + 1, esc(prod(i.productId).name), i.al ? `<b>${i.al}" x ${i.aw}"</b>` : num(i.sqft) + ' sq ft', i.al ? `${ftin(i.al)} x ${ftin(i.aw)}` : '-', `<b>${i.qty}</b>`, esc(i.finish || 'Plain'), '<span style="display:inline-block;width:14px;height:14px;border:1px solid #000"></span>']), [4]) +
+    `<div class="grid grid-cols-3 gap-4 mt-6"><div>Cutter: ____________</div><div>Polisher: ____________</div><div>Checked by: ____________</div></div><div class="mt-3 text-[10px]">No prices on this sheet. Cut the actual size.</div></div>`;
+}
+function printOrder(id) { printDoc(orderSheetHTML(S.sales.find(x => x.id === id))); }
+function printAllOrders() { const o = S.sales.filter(b => b.status !== 'Delivered'); if (!o.length) return toast('No open orders.'); printDoc(o.map(orderSheetHTML).join('')); }
+function printStatement(cid) {
+  const c = cust(cid), e = custEntries(cid);
+  printDoc(`<div class="text-lg font-bold mb-1">CUSTOMER STATEMENT</div><div class="mb-3">${esc(c.name)} · ${esc(c.phone || '')}</div>` +
+    ptable(['Date', 'Detail', 'Bill', 'Paid', 'Balance'], e.map(x => [fdate(x.date), esc(x.desc), x.dr ? rs(x.dr) : '', x.cr ? rs(x.cr) : '', rs(x.bal)]), [2, 3, 4]) + `<div class="text-right text-base font-bold">Balance due: ${rs(custBal(cid))}</div>`);
+}
+function printSalary() {
+  const [f, to, lb] = periodRange(ui.salPeriod);
+  printDoc(`<div class="text-lg font-bold mb-1">SALARY SHEET - ${lb}</div><div class="mb-3">${fdate(f)} - ${fdate(to)}</div>` +
+    ptable(['Worker', 'Rate', 'P', 'H', 'A', 'Earned', 'Advance', 'Paid', 'Due', 'Signature'], S.labour.map(l => { const w = wages(l, f, to); return [esc(l.name), l.type === 'daily' ? rs(l.rate) + '/day' : rs(l.rate) + '/mo', w.p, w.h, w.a, rs(w.earned), rs(w.adv), rs(w.paid), `<b>${rs(w.due)}</b>`, '']; }), [5, 6, 7, 8]));
+}
+function printReport() { const [f, to, lb] = periodRange(ui.repPeriod); printDoc(`<pre class="whitespace-pre-wrap font-sans text-[13px]">${esc(genReport(f, to, lb)).replace(/\*([^*\n]+)\*/g, '<b>$1</b>')}</pre>`); }
+
+/* ---------- Settings ---------- */
+function pgSettings() {
+  const s = S.settings, A = s.auto, entries = S.users.filter(u => u.role === 'entry').length;
+  const tog = (k, label, sub) => `<div class="flex items-center gap-3 py-3 border-t border-slate-100"><div class="flex-1"><div class="text-sm font-medium">${label}</div><div class="text-xs text-slate-500">${sub}</div></div><button onclick="toggleAuto('${k}')" class="edit-only relative w-11 h-6 rounded-full transition ${A[k] ? 'bg-emerald-500' : 'bg-slate-300'}"><span class="absolute top-0.5 ${A[k] ? 'left-[22px]' : 'left-0.5'} w-5 h-5 bg-white rounded-full shadow transition-all"></span></button></div>`;
+  return `
+  <div class="grid lg:grid-cols-2 gap-4">
+    <div class="card p-5 space-y-3"><h3 class="font-semibold">Factory details</h3>
+      ${fld('Factory name (shows on bills, sheets and reports)', `<input class="inp edit-only" value="${esc(s.name)}" onchange="setSet('name',this.value)">`)}
+      <div class="grid grid-cols-2 gap-3">${fld('City', `<input class="inp edit-only" value="${esc(s.city)}" onchange="setSet('city',this.value)">`)}${fld('Phone', `<input class="inp edit-only" value="${esc(s.phone)}" onchange="setSet('phone',this.value)">`)}</div>
+      ${fld('Billing size - round actual size up to the next', `<select class="inp edit-only" onchange="setSet('round',+this.value)">${[1, 2, 3, 6].map(v => `<option value="${v}" ${s.round == v ? 'selected' : ''}>${v} inch</option>`).join('')}</select>`)}
+      <div class="grid grid-cols-2 gap-3">${fld('Daily WhatsApp report time', `<input type="time" class="inp edit-only" value="${s.reportTime}" onchange="setSet('reportTime',this.value)">`)}${fld('WhatsApp group', `<input class="inp edit-only" value="${esc(s.group)}" onchange="setSet('group',this.value)">`)}</div>
+    </div>
+    <div class="card p-5"><h3 class="font-semibold">Automations</h3><p class="text-xs text-slate-500 mb-1">These run by themselves - nobody has to remember.</p>
+      ${tog('report', `Daily report to WhatsApp group at ${clock(new Date('2000-01-01T' + s.reportTime))}`, 'Sales, cash, udhaar, expenses, stock and labour in one message')}
+      ${tog('orderSheet', 'Labour order sheet with every bill', 'Cutting sizes and finishing, ready to print or PDF')}
+      ${tog('lowStock', 'Low stock alert', 'Warns when any stone goes below its minimum')}
+      ${tog('reminders', 'Udhaar reminders every Monday', 'WhatsApp reminder to customers who owe money')}
+      ${tog('salary', 'Salary from attendance', 'Weekly and monthly salary worked out, advances cut by themselves')}
+    </div>
+    <div class="card p-5 lg:col-span-2"><h3 class="font-semibold">Users & permissions</h3><p class="text-xs text-slate-500 mb-3">${entries} of 2 users can enter data. The others can only see reports. Switch user at the top to try it.</p>
+      <div class="overflow-x-auto"><table class="w-full"><thead><tr><th class="th">User</th><th class="th">Permission</th><th class="th">Can do</th></tr></thead><tbody>
+      ${S.users.map(u => `<tr><td class="td"><input class="inp !py-1 edit-only" value="${esc(u.name)}" onchange="renameUser('${u.id}',this.value)"></td>
+        <td class="td"><select class="inp !py-1 !w-auto edit-only" onchange="setRole('${u.id}',this.value)"><option value="entry" ${u.role === 'entry' ? 'selected' : ''}>Data entry</option><option value="view" ${u.role === 'view' ? 'selected' : ''}>View reports only</option></select></td>
+        <td class="td text-xs text-slate-500">${u.role === 'entry' ? 'Bills, payments, stock, labour, expenses, AI and WhatsApp entry' : 'Dashboard, ledgers, reports and the daily WhatsApp report'}</td></tr>`).join('')}
+      </tbody></table></div>
+    </div>
+    <div class="card p-5 lg:col-span-2 flex flex-wrap items-center gap-3"><div class="flex-1"><h3 class="font-semibold">Demo data</h3><p class="text-xs text-slate-500">Everything is sample data, saved only in this browser. Reset to start fresh.</p></div><button class="btn text-rose-600" onclick="askReset()">Reset demo data</button></div>
+  </div>`;
+}
+function setSet(k, v) { if (!need()) return refresh(); S.settings[k] = v; log(`Setting changed: ${k}`); save(); render(true); toast('Saved'); }
+function toggleAuto(k) { if (!need()) return; S.settings.auto[k] = !S.settings.auto[k]; log(`Automation ${S.settings.auto[k] ? 'on' : 'off'}: ${k}`); save(); refresh(); }
+function renameUser(id, v) { if (!need()) return refresh(); S.users.find(u => u.id === id).name = v.trim() || 'User'; save(); render(true); }
+function setRole(id, role) {
+  if (!need()) return refresh();
+  if (role === 'entry' && S.users.filter(u => u.role === 'entry' && u.id !== id).length >= 2) { toast('Only 2 users can enter data. Make one of them view-only first.'); return refresh(); }
+  if (role === 'view' && id === S.me) { toast('Switch to the other entry user first, then change this one.'); return refresh(); }
+  S.users.find(u => u.id === id).role = role; log(`Permission changed for ${S.users.find(u => u.id === id).name}: ${role === 'entry' ? 'data entry' : 'view only'}`); save(); refresh();
+}
+function askReset() { modal('Reset demo data?', '<p class="text-sm">All entries go back to the sample data.</p>', `<button class="btn" onclick="closeModal()">Cancel</button><button class="btn-p !bg-rose-600" onclick="doReset()">Reset</button>`); }
+function doReset() { localStorage.removeItem(KEY); draft = null; seed(); save(); closeModal(); location.hash = 'dashboard'; render(); toast('Demo data reset'); }
+
+const PAGES = { dashboard:pgDash, sale:pgSale, sales:pgSales, customers:pgCustomers, customer:pgCustomer, orders:pgOrders, stock:pgStock, suppliers:pgSuppliers, supplier:pgSupplier,
+  labour:pgLabour, expenses:pgExpenses, accounts:pgAccounts, reports:pgReports, calc:pgCalc, assistant:pgAssistant, settings:pgSettings };
+
+/* =========================================================
+   SAMPLE DATA (last 30 days, made fresh on first open)
+   ========================================================= */
+function seed() {
+  let r = 11; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+  const pick = a => a[Math.floor(rnd() * a.length)], ri = (a, b) => a + Math.floor(rnd() * (b - a + 1)), t = today();
+  S = { v:1, me:'u1', nextBill:1001, lastReport:addDays(t, -1), lastRemind:'', log:[], chat:[], wa:[], att:{},
+    settings:{ name:'Marble & Granite Factory', city:'Lahore', phone:'0300-0000000', round:3, reportTime:'19:30', group:'Factory Owners', cashOpen:350000, bankOpen:1500000, voiceLang:'en-IN',
+      auto:{ report:true, orderSheet:true, lowStock:true, reminders:true, salary:true } },
+    users:[{ id:'u1', name:'Owner', role:'entry' }, { id:'u2', name:'Munshi (Accountant)', role:'entry' }, { id:'u3', name:'Partner', role:'view' }, { id:'u4', name:'Factory Manager', role:'view' }, { id:'u5', name:'Family Member', role:'view' }, { id:'u6', name:'Outside Accountant', role:'view' }],
+    products:[
+      { id:'p1', name:'Black Galaxy Granite', type:'Granite', cost:520, rate:650, min:300, opening:1700 },
+      { id:'p2', name:'Jet Black Granite', type:'Granite', cost:430, rate:550, min:300, opening:1600 },
+      { id:'p3', name:'Tan Brown Granite', type:'Granite', cost:380, rate:480, min:300, opening:1800 },
+      { id:'p4', name:'Ziarat White Marble', type:'Marble', cost:300, rate:400, min:400, opening:2200 },
+      { id:'p5', name:'Botticino Marble', type:'Marble', cost:240, rate:320, min:400, opening:2000 },
+      { id:'p6', name:'Sunny Grey Marble', type:'Marble', cost:150, rate:210, min:500, opening:2400 },
+      { id:'p7', name:'Verona Marble', type:'Marble', cost:180, rate:250, min:400, opening:1900 },
+      { id:'p8', name:'Badal Marble', type:'Marble', cost:120, rate:170, min:500, opening:800 }],
+    customers:[
+      { id:'c1', name:'Ahmed Builders', phone:'0300-5550101', sites:[{ id:'s1', name:'House 112, DHA Phase 6' }, { id:'s2', name:'Bahria Town Plaza' }] },
+      { id:'c2', name:'Bilal Construction', phone:'0301-5550102', sites:[{ id:'s3', name:'House 45, Model Town' }, { id:'s4', name:'Johar Town Villas' }] },
+      { id:'c3', name:'Usman Traders', phone:'0302-5550103', sites:[{ id:'s5', name:'Shop, Gulberg Main' }] },
+      { id:'c4', name:'Kamran Interiors', phone:'0303-5550104', sites:[{ id:'s6', name:'Flat 9, Askari 11' }, { id:'s7', name:'House 7, Valencia' }] },
+      { id:'c5', name:'Zubair Contractor', phone:'0304-5550105', sites:[{ id:'s8', name:'Masjid, Township' }] },
+      { id:'c6', name:'Sheikh Farooq', phone:'0305-5550106', sites:[{ id:'s9', name:'Own House, Wapda Town' }] },
+      { id:'c7', name:'Tariq Developers', phone:'0306-5550107', sites:[{ id:'s10', name:'Tower A, Gulberg' }, { id:'s11', name:'Tower B, Gulberg' }] },
+      { id:'c8', name:'Walk-in Customer', phone:'', sites:[], walkin:true }],
+    suppliers:[{ id:'v1', name:'Mardan Marble Mills', phone:'0311-5550201' }, { id:'v2', name:'Karachi Granite House', phone:'0312-5550202' }, { id:'v3', name:'Khyber Stone Supply', phone:'0313-5550203' }],
+    labour:[
+      { id:'l1', name:'Aslam', role:'Cutter', type:'daily', rate:1800 }, { id:'l2', name:'Rafiq', role:'Polisher', type:'daily', rate:1500 },
+      { id:'l3', name:'Shahid', role:'Helper', type:'daily', rate:1200 }, { id:'l4', name:'Nadeem', role:'Cutter', type:'daily', rate:1800 },
+      { id:'l5', name:'Imran', role:'Driver', type:'monthly', rate:35000 }, { id:'l6', name:'Javed', role:'Helper', type:'daily', rate:1200 },
+      { id:'l7', name:'Sajid', role:'Fitter', type:'daily', rate:2000 }, { id:'l8', name:'Munir', role:'Loader', type:'daily', rate:1100 }],
+    sales:[], receipts:[], purchases:[], supPays:[], expenses:[], advances:[], salaries:[], transfers:[] };
+  const s = S, regular = s.customers.filter(c => !c.walkin);
+  for (let k = -30; k <= 0; k++) {
+    const d = addDays(t, k), dow = new Date(d + 'T00:00:00').getDay(); if (dow === 0) continue;
+    if (k < 0) { s.att[d] = {}; s.labour.forEach(l => { const x = rnd(); s.att[d][l.id] = x < 0.07 ? 'A' : x < 0.12 ? 'H' : 'P'; }); }
+    if (k < 0 && k % 5 === 0) {
+      const p = s.products.slice().sort((a, b) => stockOf(a.id) / a.min - stockOf(b.id) / b.min)[ri(0, 2)], sup = pick(s.suppliers), sq = ri(5, 10) * 100, amount = sq * p.cost;
+      if (p.id !== 'p8') s.purchases.push({ id:uid(), date:d, supplierId:sup.id, productId:p.id, sqft:sq, rate:p.cost, amount, paid: rnd() < 0.5 ? amount : Math.round(amount * 0.5 / 1000) * 1000, acc:'bank' });
+    }
+    const n = k === 0 ? 2 : ri(2, 4);
+    for (let j = 0; j < n; j++) {
+      const c = rnd() < 0.15 ? s.customers[7] : pick(regular), st = c.sites.length ? pick(c.sites).id : '', items = [];
+      for (let q = 0, m = ri(1, 2); q < m; q++) { const p = pick(s.products); items.push(calcItem({ productId:p.id, al:ri(18, 96), aw:ri(12, 28), qty:ri(2, 10), rate:p.rate, finish:pick(['Plain', 'Plain', 'Edge polish', 'Double edge']) })); }
+      const sub = items.reduce((a, i) => a + i.amount, 0), delivery = c.walkin ? 0 : pick([0, 0, 1000, 1500, 2500]), discount = rnd() < 0.3 ? Math.round(sub * 0.02 / 100) * 100 : 0, total = sub + delivery - discount;
+      const x = rnd(), method = c.walkin ? (x < 0.8 ? 'cash' : 'bank') : x < 0.45 ? 'cash' : x < 0.8 ? 'credit' : 'bank';
+      const paid = method === 'credit' ? (rnd() < 0.4 ? Math.round(total * 0.3 / 1000) * 1000 : 0) : total;
+      s.sales.push({ id:uid(), no:s.nextBill++, date:d, customerId:c.id, siteId:st, items, sub, delivery, discount, total, method, payAcc:method === 'bank' ? 'bank' : 'cash', paid,
+        status: k < -1 ? 'Delivered' : k === -1 ? pick(['Delivered', 'Ready']) : pick(['Pending', 'Cutting']), by:pick(['Owner', 'Munshi (Accountant)']) });
+    }
+    if (k < 0 && rnd() < 0.55) { const c = pick(regular), bal = custBal(c.id); if (bal > 20000) s.receipts.push({ id:uid(), date:d, customerId:c.id, siteId:'', amount:Math.round(bal * (0.3 + rnd() * 0.4) / 1000) * 1000, acc:rnd() < 0.5 ? 'cash' : 'bank', note:'' }); }
+    if (k < 0 && k % 7 === -3) { const v = pick(s.suppliers), b = supBal(v.id); if (b > 50000) s.supPays.push({ id:uid(), date:d, supplierId:v.id, amount:Math.round(b * 0.6 / 1000) * 1000, acc:'bank' }); }
+    const E = (kind, cat, amount, acc, note) => s.expenses.push({ id:uid(), date:d, kind, cat, amount, acc:acc || 'cash', note:note || '' });
+    E('factory', 'Tea & Food', ri(8, 15) * 100, 'cash', 'Labour chai / khana');
+    if (rnd() < 0.4) E('factory', 'Diesel/Fuel', ri(30, 80) * 100, 'cash', 'Loader / generator');
+    if (rnd() < 0.2) E('factory', 'Cutting blades', ri(20, 60) * 100);
+    if (rnd() < 0.08) E('factory', 'Machine repair', ri(30, 150) * 100, 'cash', 'Cutter machine');
+    if (rnd() < 0.35) E('home', 'Grocery', ri(15, 50) * 100);
+    if (d.endsWith('-05')) E('factory', 'Rent', 60000, 'bank', 'Factory rent');
+    if (d.endsWith('-10')) E('factory', 'Electricity', 48000, 'bank', 'LESCO bill');
+    if (d.endsWith('-08')) E('home', 'School fees', 25000, 'bank');
+    if (d.endsWith('-12')) E('home', 'Gas/Electric bill', 6500);
+    if (k < 0 && rnd() < 0.15) s.advances.push({ id:uid(), date:d, labourId:pick(s.labour).id, amount:ri(5, 30) * 100 });
+  }
+  const dow = (new Date(t + 'T00:00:00').getDay() + 6) % 7, ws0 = addDays(t, -dow);
+  for (let w = 4; w >= 1; w--) {
+    const ws = addDays(ws0, -7 * w), we = addDays(ws, 6), sat = addDays(ws, 5);
+    s.labour.filter(l => l.type === 'daily').forEach(l => { const g = wages(l, ws, we), due = g.earned - g.adv; if (due > 0) s.salaries.push({ id:uid(), date:sat, labourId:l.id, amount:due, period:`Week ${fdate(ws)} - ${fdate(we)}` }); });
+  }
+  const [lmS, lmE] = periodRange('lastmonth');
+  s.labour.filter(l => l.type === 'monthly').forEach(l => { const g = wages(l, lmS, lmE), due = g.earned - g.adv; if (due > 0) s.salaries.push({ id:uid(), date:lmE, labourId:l.id, amount:due, period:'Last month' }); });
+  const yest = addDays(t, -1), y = new Date(yest + 'T19:30:00').getTime(), now = Date.now();
+  s.wa.push({ who:'bot', name:'Factory ERP Bot', text:genReport(yest, yest, 'Today'), time:y });
+  s.wa.push({ who:'me', name:'Partner', text:'Shukriya. Ahmed Builders ka hisaab bhej dein', time:y + 600000 });
+  s.wa.push({ who:'bot', name:'Factory ERP Bot', text:understand('Ahmed Builders ka hisaab').text, time:y + 620000 });
+  s.chat.push({ who:'bot', name:'', text:'Assalam o Alaikum! Main aap ka factory AI agent hoon.\nRoman Urdu, Urdu ya English mein likhein - ya mic daba kar bol dein. Main bill, payment, kharcha, haazri, advance aur purchase khud ERP mein daal deta hoon. Save karne se pehle aap se poochta hoon.\n\n' + HELP, time:now - 3600000 });
+  s.log.push({ t:y, text:`Daily report sent by itself to WhatsApp group "Factory Owners" at 7:30 PM`, by:'System' });
+  s.sales.filter(b => b.date === t).forEach((b, i) => s.log.unshift({ t:now - (90 - i * 30) * 60000, by:b.by, text:`Bill #${b.no} made for ${cust(b.customerId).name} - ${rs(b.total)} > ledger updated > stock reduced > labour order sheet ready` }));
+  s.log.sort((a, b) => b.t - a.t);
+}
+
+/* ---------- start ---------- */
+function start() {
+  try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
+  if (!S || S.v !== 1) { seed(); save(); }
+  $('#menuIc').innerHTML = ic('menu', 'w-6 h-6');
+  render();
+  checkAuto(); setInterval(checkAuto, 30000);
+}
+start();
+</script>
+</body>
+</html>
