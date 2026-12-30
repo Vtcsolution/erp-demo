@@ -1911,7 +1911,7 @@ function pgPricing() {
     ['clock', 'Rozana backup', 'Data kabhi zaya nahi hota. Ek click mein wapas.'],
     ['cog', 'Har user ka password', '2 log entry karte hain, 4 log sirf dekhte hain.']
   ];
-  const needs = [['send', 'Ek naya WhatsApp Business number (nayi SIM) aur owners ka group'], ['receipt', 'Apne purane bill ka ek sample (design ke liye)'], ['users', 'Testing ke liye ek banda jo roz 15 minute de sake']];
+  const needs = [['bolt', 'Hosting aur domain: aap ke naam par, un ki payment aap khud karte hain (set-up hum karte hain)'], ['send', 'Ek naya WhatsApp Business number (nayi SIM) aur owners ka group'], ['receipt', 'Apne purane bill ka ek sample (design ke liye)'], ['users', 'Testing ke liye ek banda jo roz 15 minute de sake']];
   const weeks = [
     ['Hafta 1', 'Bunyadi system', 'Set-up, aap ke bill ka design, sale bill, customer khata, site hisaab, stock'],
     ['Hafta 2', 'Hisaab kitaab', 'Labour, haazri, salary, kharche, cash / bank, reports, bill photo'],
@@ -1953,8 +1953,8 @@ function pgPricing() {
   ${sec('Timeline: sirf 3 hafte', 'Is se zyada nahi')}
   <div class="grid md:grid-cols-3 gap-3">${weeks.map(([w, t, d], i) => `<div class="card p-5"><div class="flex items-center gap-3 mb-2"><div class="w-10 h-10 rounded-full bg-emerald-600 text-white grid place-items-center font-bold">${i + 1}</div><div><div class="text-xs text-emerald-700 font-semibold uppercase tracking-wide">${w}</div><div class="font-semibold">${t}</div></div></div><p class="text-sm text-slate-600">${d}</p></div>`).join('')}</div>
 
-  ${sec('Aap ki taraf se kya chahiye', 'Sirf 3 cheezein')}
-  <div class="grid sm:grid-cols-3 gap-3">${needs.map(([i, n], k) => `<div class="card p-4 flex gap-3"><div class="w-10 h-10 rounded-xl bg-emerald-600 text-white grid place-items-center shrink-0">${ic(i)}</div><div class="text-sm"><div class="text-xs text-emerald-700 font-semibold">${k + 1}</div>${n}</div></div>`).join('')}</div>
+  ${sec('Aap ki taraf se kya chahiye', 'Sirf 4 cheezein')}
+  <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">${needs.map(([i, n], k) => `<div class="card p-4 flex gap-3"><div class="w-10 h-10 rounded-xl bg-emerald-600 text-white grid place-items-center shrink-0">${ic(i)}</div><div class="text-sm"><div class="text-xs text-emerald-700 font-semibold">${k + 1}</div>${n}</div></div>`).join('')}</div>
   <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-4 text-sm mt-3"><b class="text-emerald-800">Baqi sab aap khud ERP mein daal sakte hain.</b> <span class="text-emerald-900/80">Pathar aur rates, customers aur un ka baqaya, suppliers, labour: sab aasaan forms se, apni marzi ke waqt. Hum training dete hain.</span></div>
 
   ${sec('Hum par bharosa kyun', '')}
@@ -1971,7 +1971,7 @@ function pgPricing() {
   </div>`;
 }
 function startDeal() {
-  modal('Shukriya!', `<p class="text-sm">Agle qadam:</p><ol class="text-sm space-y-2 list-decimal list-inside"><li>Hum aap ko final keemat aur agreement bhejenge.</li><li>Agreement sign karein aur 10% deal lock payment karein (official FBR invoice ke saath).</li><li>WhatsApp number, bill ka sample aur testing wala banda: kaam isi din se shuru.</li><li>3 hafte mein system live.</li></ol><p class="text-xs text-slate-500">Ye demo hai: is button se koi payment ya message nahi jata. Hum se usi number par rabta karein jis se aap ko ye demo mila.</p>`, '<button class="btn-p" onclick="closeModal()">Theek hai</button>');
+  modal('Shukriya!', `<p class="text-sm">Agle qadam:</p><ol class="text-sm space-y-2 list-decimal list-inside"><li>Hum aap ko final keemat aur agreement bhejenge.</li><li>Agreement sign karein aur 10% deal lock payment karein (official FBR invoice ke saath).</li><li>Hosting aur domain, WhatsApp number, bill ka sample aur testing wala banda: kaam isi din se shuru.</li><li>3 hafte mein system live.</li></ol><p class="text-xs text-slate-500">Ye demo hai: is button se koi payment ya message nahi jata. Hum se usi number par rabta karein jis se aap ko ye demo mila.</p>`, '<button class="btn-p" onclick="closeModal()">Theek hai</button>');
 }
 
 function openGuide() {
