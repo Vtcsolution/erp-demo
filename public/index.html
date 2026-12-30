@@ -25,6 +25,49 @@
   #printArea { display: none; }
   .viewonly .edit-only { opacity: .4; pointer-events: none; }
   .wa-bg { background-color: #efeae2; background-image: radial-gradient(#d9d2c5 1px, transparent 1px); background-size: 18px 18px; }
+
+  /* ---- theme colour (changed from Settings > Look & colours) ---- */
+  :root { --acc: #059669; --acc-d: color-mix(in srgb, var(--acc) 80%, black); --side: #0f172a; }
+  .bg-emerald-600, .bg-emerald-500, .btn-p { background-color: var(--acc) !important; }
+  .hover\:bg-emerald-700:hover, .btn-p:hover { background-color: var(--acc-d) !important; }
+  .text-emerald-600, .text-emerald-700, .text-emerald-800, .text-emerald-900, .hover\:text-emerald-700:hover { color: var(--acc-d) !important; }
+  .text-emerald-300, .text-emerald-400, .text-emerald-100 { color: color-mix(in srgb, var(--acc) 55%, white) !important; }
+  .bg-emerald-50 { background-color: color-mix(in srgb, var(--acc) 8%, white) !important; }
+  .bg-emerald-100 { background-color: color-mix(in srgb, var(--acc) 16%, white) !important; }
+  .bg-emerald-500\/20 { background-color: color-mix(in srgb, var(--acc) 25%, transparent) !important; }
+  .border-emerald-200 { border-color: color-mix(in srgb, var(--acc) 30%, white) !important; }
+  .border-emerald-400, .border-emerald-500, .border-emerald-600, .hover\:border-emerald-400:hover { border-color: var(--acc) !important; }
+  .inp:focus { --tw-ring-color: color-mix(in srgb, var(--acc) 60%, white) !important; border-color: var(--acc) !important; }
+  #sidebar { background: var(--side); transition: background .3s; }
+  body.side-light #sidebar { background: #fff; color: #0f172a; border-right: 1px solid #e2e8f0; }
+  body.side-light #sidebar .text-slate-300, body.side-light #sidebar .text-slate-400 { color: #64748b; }
+  body.side-light #sidebar .hover\:text-white:hover, body.side-light #sidebar .text-white { color: #0f172a; }
+  body.side-light #sidebar .bg-white\/10 { background: color-mix(in srgb, var(--acc) 12%, white); color: var(--acc-d); }
+  body.side-light #sidebar .hover\:bg-white\/5:hover { background: #f1f5f9; }
+  body.side-light #sidebar .border-white\/10 { border-color: #e2e8f0; }
+  html.text-big { font-size: 17.5px; }
+
+  /* ---- smooth animations ---- */
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes slideUp { from { opacity: 0; transform: translateY(40px) scale(.98); } to { opacity: 1; transform: none; } }
+  @keyframes pulseDot { 0%,100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--acc) 50%, transparent); } 50% { box-shadow: 0 0 0 6px transparent; } }
+  #page.page-in { animation: fadeIn .25s ease both; }
+  .pop { animation: fadeUp .5s cubic-bezier(.2,.7,.2,1) both; }
+  .m-back { animation: fadeIn .2s ease both; }
+  .m-panel { animation: slideUp .3s cubic-bezier(.2,.8,.2,1) both; }
+  .bub-new { animation: fadeUp .35s ease both; }
+  .live-dot { animation: pulseDot 2s infinite; }
+  [data-h] { transition: height .8s cubic-bezier(.2,.7,.2,1); }
+  [data-w] { transition: width .9s cubic-bezier(.2,.7,.2,1); }
+  .btn, .btn-p, .tab, button { transition: transform .12s, background-color .2s, color .2s, border-color .2s, box-shadow .2s; }
+  .btn:active, .btn-p:active, button:active { transform: scale(.97); }
+  a.card, button.card { transition: transform .2s, box-shadow .2s, border-color .2s; }
+  a.card:hover { transform: translateY(-3px); box-shadow: 0 10px 25px -12px rgba(15,23,42,.25); }
+  #navlist a { transition: background-color .2s, color .2s, padding .2s; }
+  #navlist a:hover { padding-left: 16px; }
+  #toast > div { animation: slideUp .3s ease both; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
   @media print {
     body > *:not(#printArea) { display: none !important; }
     #printArea { display: block !important; }
@@ -40,7 +83,7 @@
   <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-40 h-screen w-64 shrink-0 bg-slate-900 text-white flex flex-col -translate-x-full lg:translate-x-0 transition-transform duration-200">
     <div class="px-5 py-5 border-b border-white/10">
       <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-stone-100 via-stone-300 to-stone-500 grid place-items-center text-slate-900 font-bold text-sm shadow-inner">MG</div>
+        <div id="logo" class="w-10 h-10 rounded-xl bg-gradient-to-br from-stone-100 via-stone-300 to-stone-500 grid place-items-center text-slate-900 font-bold text-sm shadow-inner">MG</div>
         <div class="min-w-0">
           <div id="fname" class="font-semibold leading-tight truncate"></div>
           <div class="text-xs text-slate-400">Factory ERP + AI Agent</div>
@@ -254,7 +297,7 @@ function log(text) { S.log.unshift({ t:Date.now(), text, by:me().name }); S.log 
 function stockAlerts(pids) {
   const out = [];
   if (!S.settings.auto.lowStock) return out;
-  [...new Set(pids)].forEach(pid => { const p = prod(pid), s = stockOf(pid); if (s < p.min) { const t = `Low stock alert: ${p.name} is down to ${num(s)} sq ft (minimum ${num(p.min)})`; out.push(t); log(t); } });
+  [...new Set(pids)].forEach(pid => { const p = prod(pid), s = stockOf(pid); if (s < p.min) { const t = `Low stock alert: ${p.name} is down to ${num(s)} sq ft (minimum ${num(p.min)})`; out.push(t); log(t); const po = makePO(p); if (po) out.push(po); } });
   return out;
 }
 function saveSale(b) {
@@ -269,27 +312,33 @@ function saveSale(b) {
   ].filter(Boolean);
   log(steps.join(' > '));
   steps.push(...stockAlerts(b.items.map(i => i.productId)));
+  steps.push(...saleGuards(b));
   save(); return steps;
 }
 function saveReceipt(r) {
   r.id = uid(); S.receipts.push(r); const c = cust(r.customerId);
   const steps = [`${rs(r.amount)} received from ${c.name}`, `${c.name} ledger updated - balance now ${rs(custBal(c.id))}`, `Added to the ${r.acc === 'bank' ? 'Bank' : 'Cash'} book`];
+  big(steps, 'Payment received', r.amount, c.name);
   log(steps.join(' > ')); save(); return steps;
 }
 function savePurchase(p) {
   p.id = uid(); S.purchases.push(p);
   const steps = [`${num(p.sqft)} sq ft ${prod(p.productId).name} added to stock (now ${num(stockOf(p.productId))} sq ft)`, `${supp(p.supplierId).name} account updated - we owe ${rs(supBal(p.supplierId))}`];
   if (p.paid > 0) steps.push(`${rs(p.paid)} paid from ${p.acc === 'bank' ? 'Bank' : 'Cash'}`);
+  (S.pos || []).forEach(x => { if (x.productId === p.productId && x.status !== 'received') { x.status = 'received'; steps.push('Purchase order for this stone closed by itself'); } });
+  big(steps, 'Purchase', p.amount, supp(p.supplierId).name);
   log(steps.join(' > ')); save(); return steps;
 }
 function saveSupPay(p) {
   p.id = uid(); S.supPays.push(p);
   const steps = [`${rs(p.amount)} paid to ${supp(p.supplierId).name} from ${p.acc === 'bank' ? 'Bank' : 'Cash'}`, `Supplier balance now ${rs(supBal(p.supplierId))}`];
+  big(steps, 'Supplier payment', p.amount, supp(p.supplierId).name);
   log(steps.join(' > ')); save(); return steps;
 }
 function saveExpense(x) {
   x.id = uid(); S.expenses.push(x);
   const steps = [`${x.kind === 'home' ? 'Home' : 'Factory'} expense saved: ${x.cat} ${rs(x.amount)}`, `Paid from ${x.acc === 'bank' ? 'Bank' : 'Cash'} - balance now ${rs(accBal(x.acc))}`];
+  big(steps, (x.kind === 'home' ? 'Home' : 'Factory') + ' expense', x.amount, x.cat);
   log(steps.join(' > ')); save(); return steps;
 }
 function saveAdvance(a) {
@@ -310,7 +359,7 @@ const NAV = [
   ['customers', 'Customers & Sites', 'users'], ['orders', 'Labour Order Sheets', 'clip'], ['stock', 'Stock & Purchase', 'box'],
   ['suppliers', 'Suppliers', 'truck'], ['labour', 'Labour & Salary', 'worker'], ['expenses', 'Expenses', 'wallet'],
   ['accounts', 'Cash & Bank', 'bank'], ['reports', 'Reports', 'chart'], ['calc', 'Size Calculator', 'calc'],
-  ['assistant', 'AI Agent & WhatsApp', 'chat'], ['settings', 'Users & Settings', 'cog']
+  ['assistant', 'AI Agent & WhatsApp', 'chat'], ['automation', 'Automation Centre', 'bolt'], ['settings', 'Users & Settings', 'cog']
 ];
 const TITLES = Object.fromEntries(NAV.map(n => [n[0], n[1]]));
 TITLES.customer = 'Customer Ledger'; TITLES.supplier = 'Supplier Account';
@@ -330,6 +379,7 @@ function closeDrawer() { $('#sidebar').classList.add('-translate-x-full'); $('#o
 
 function renderHeader() {
   $('#fname').textContent = S.settings.name;
+  $('#logo').textContent = S.settings.name.split(/\s+/).filter(w => /^[A-Za-z0-9]/.test(w)).slice(0, 2).map(w => w[0].toUpperCase()).join('') || 'F';
   $('#usersel').innerHTML = S.users.map(u => `<option value="${u.id}" ${u.id === S.me ? 'selected' : ''}>${esc(u.name)}${u.role === 'entry' ? '' : ' (view)'}</option>`).join('');
   $('#rolebar').innerHTML = canEdit() ? '' :
     `<div class="bg-amber-50 border-t border-amber-200 text-amber-800 text-xs sm:text-sm px-4 lg:px-6 py-2">Logged in as <b>${esc(me().name)}</b> - view only. You can see every report, but only the 2 entry users can add or change entries.</div>`;
@@ -353,11 +403,29 @@ function render(keepScroll) {
   const [name, arg] = (location.hash.slice(1) || 'dashboard').split('/');
   const fn = PAGES[name] || PAGES.dashboard, key = PAGES[name] ? name : 'dashboard';
   $('#title').textContent = TITLES[key] || '';
-  $('#page').innerHTML = fn(arg);
+  const pg = $('#page');
+  pg.innerHTML = fn(arg);
   renderNav(key); renderHeader();
   if (AFTER[key]) AFTER[key](arg);
   closeDrawer();
-  if (!keepScroll) window.scrollTo(0, 0);
+  if (!keepScroll) { window.scrollTo(0, 0); animatePage(pg); } else growBars(pg);
+}
+/* smooth entrance: cards rise one by one, numbers count up, bars grow */
+function animatePage(pg) {
+  pg.classList.remove('page-in'); void pg.offsetWidth; pg.classList.add('page-in');
+  pg.querySelectorAll('.card').forEach((c, i) => { c.classList.remove('pop'); c.style.animationDelay = Math.min(i * 45, 450) + 'ms'; c.classList.add('pop'); });
+  pg.querySelectorAll('.kpi-val').forEach(el => {
+    const m = el.textContent.trim().match(/^(Rs )?([\d,]+)$/); if (!m) return;
+    const end = +m[2].replace(/,/g, ''), pre = m[1] || '', t0 = performance.now(), dur = 700;
+    const step = now => { const p = Math.min(1, (now - t0) / dur), v = Math.round(end * (1 - Math.pow(1 - p, 3))); el.textContent = pre + v.toLocaleString('en-PK'); if (p < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  });
+  growBars(pg);
+}
+function growBars(root) {
+  const hs = root.querySelectorAll('[data-h]'), ws = root.querySelectorAll('[data-w]');
+  hs.forEach(e => e.style.height = '3px'); ws.forEach(e => e.style.width = '0');
+  requestAnimationFrame(() => setTimeout(() => { hs.forEach(e => e.style.height = e.dataset.h); ws.forEach(e => e.style.width = e.dataset.w); }, 60));
 }
 const refresh = () => render(true);
 window.addEventListener('hashchange', () => render(false));
@@ -367,8 +435,8 @@ function toast(msg) {
   t.classList.remove('hidden'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.add('hidden'), 3200);
 }
 function modal(title, body, footer, wide) {
-  $('#modal').innerHTML = `<div class="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center sm:p-4" onclick="if(event.target===this)closeModal()">
-    <div class="bg-white w-full ${wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'} rounded-t-2xl sm:rounded-2xl shadow-xl max-h-[92vh] flex flex-col">
+  $('#modal').innerHTML = `<div class="m-back fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center sm:p-4" onclick="if(event.target===this)closeModal()">
+    <div class="m-panel bg-white w-full ${wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'} rounded-t-2xl sm:rounded-2xl shadow-xl max-h-[92vh] flex flex-col">
       <div class="flex items-center justify-between px-5 py-4 border-b"><h3 class="font-semibold text-lg">${title}</h3><button onclick="closeModal()" class="p-1 text-slate-500 hover:text-slate-800">${ic('x')}</button></div>
       <div class="p-5 overflow-y-auto space-y-4">${body}</div>
       ${footer ? `<div class="px-5 py-4 border-t flex flex-wrap gap-2 justify-end">${footer}</div>` : ''}
@@ -386,7 +454,7 @@ function showDone(title, steps, buttons) {
 const acctToggle = (id, cur = 'cash') => `<select id="${id}" class="inp"><option value="cash" ${cur === 'cash' ? 'selected' : ''}>Cash (galla)</option><option value="bank" ${cur === 'bank' ? 'selected' : ''}>Bank</option></select>`;
 const kpi = (label, value, sub, color) => {
   const C = { emerald:'text-emerald-600', sky:'text-sky-600', amber:'text-amber-600', rose:'text-rose-600', slate:'text-slate-900' };
-  return `<div class="card p-4"><div class="text-xs text-slate-500">${label}</div><div class="text-xl lg:text-2xl font-bold mt-1 ${C[color] || ''}">${value}</div><div class="text-xs text-slate-500 mt-1 truncate">${sub || '&nbsp;'}</div></div>`;
+  return `<div class="card p-4"><div class="text-xs text-slate-500">${label}</div><div class="kpi-val text-xl lg:text-2xl font-bold mt-1 ${C[color] || ''}">${value}</div><div class="text-xs text-slate-500 mt-1 truncate">${sub || '&nbsp;'}</div></div>`;
 };
 const STATUS_C = { Pending:'bg-slate-100 text-slate-700', Cutting:'bg-amber-100 text-amber-800', Ready:'bg-sky-100 text-sky-800', Delivered:'bg-emerald-100 text-emerald-800' };
 const METHOD_C = { cash:'bg-emerald-50 text-emerald-700', credit:'bg-amber-50 text-amber-700', bank:'bg-sky-50 text-sky-700' };
@@ -412,7 +480,7 @@ function pgDash() {
   const todays = S.sales.filter(b => b.date === t).slice().reverse();
   return `
   <div class="flex flex-wrap items-end justify-between gap-3 mb-5">
-    <div><div class="text-sm text-slate-500">${longDate(t)}</div><h2 class="text-2xl font-bold">Assalam o Alaikum, ${esc(me().name)}</h2></div>
+    <div><div class="text-sm text-slate-500">${longDate(t)}</div><h2 class="text-2xl font-bold">Assalam o Alaikum, ${esc(me().name)}</h2><a href="#automation" class="inline-flex items-center gap-2 mt-1.5 chip bg-emerald-50 text-emerald-800 border border-emerald-200 !py-1 hover:bg-emerald-100"><span class="w-2 h-2 rounded-full bg-emerald-500 live-dot"></span>${AUTOS.filter(a => S.settings.auto[a.k]).length} automations running · ${S.log.filter(l => l.t >= new Date(today() + 'T00:00:00').getTime()).length} jobs done today</a></div>
     <div class="flex flex-wrap gap-2">
       <a href="#sale" class="btn-p edit-only">${ic('plus', 'w-4 h-4')}New bill</a>
       <button class="btn edit-only" onclick="openReceipt()">${ic('money', 'w-4 h-4')}Receive payment</button>
@@ -433,7 +501,7 @@ function pgDash() {
   <div class="grid lg:grid-cols-3 gap-4 mb-4">
     <div class="card p-5 lg:col-span-2">
       <div class="flex items-center justify-between mb-4"><h3 class="font-semibold">Sales - last 7 days</h3><a href="#reports" class="text-sm text-emerald-700 font-medium">Full report</a></div>
-      <div class="flex items-end gap-2 h-52">${days.map(x => `<div class="flex-1 flex flex-col items-center justify-end gap-1 h-full"><div class="text-[10px] text-slate-500">${short(x.v)}</div><div class="w-full rounded-t-md ${x.d === t ? 'bg-emerald-500' : 'bg-slate-300'}" style="height:${Math.max(3, x.v / mx * 160)}px"></div><div class="text-xs ${x.d === t ? 'font-semibold text-emerald-700' : 'text-slate-500'}">${x.d === t ? 'Today' : dayName(x.d)}</div></div>`).join('')}</div>
+      <div class="flex items-end gap-2 h-52">${days.map(x => `<div class="flex-1 flex flex-col items-center justify-end gap-1 h-full"><div class="text-[10px] text-slate-500">${short(x.v)}</div><div class="w-full rounded-t-md ${x.d === t ? 'bg-emerald-500' : 'bg-slate-300'}" data-h="${Math.max(3, x.v / mx * 160)}px" style="height:3px"></div><div class="text-xs ${x.d === t ? 'font-semibold text-emerald-700' : 'text-slate-500'}">${x.d === t ? 'Today' : dayName(x.d)}</div></div>`).join('')}</div>
     </div>
     <div class="card p-5">
       <h3 class="font-semibold mb-1">Needs attention</h3><p class="text-xs text-slate-500 mb-3">The system checks these by itself.</p>
@@ -520,12 +588,12 @@ function fillSites() {
   const c = cust(draft.customerId);
   $('#sSite').innerHTML = `<option value="">${draft.customerId ? 'General (no site)' : 'Select customer first'}</option>` + (c.sites || []).map(s => `<option value="${s.id}" ${s.id === draft.siteId ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
 }
-function draftCust(v) { draft.customerId = v; draft.siteId = ''; fillSites(); custInfo(); updateTotals(); }
+function draftCust(v) { draft.customerId = v; draft.siteId = ''; smartFill(); fillSites(); custInfo(); renderItems(); updateTotals(); }
 function custInfo() {
   const el = $('#custInfo'); if (!el) return;
   if (!draft.customerId) { el.innerHTML = ''; return; }
   const c = cust(draft.customerId), b = custBal(c.id);
-  el.innerHTML = `<div class="flex flex-wrap gap-2 text-xs"><span class="chip bg-slate-100 text-slate-700">${esc(c.phone || 'no phone')}</span><span class="chip ${b > 0 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">Old balance ${rs(b)}</span><span class="chip bg-slate-100 text-slate-700">${(c.sites || []).length} sites</span></div>`;
+  el.innerHTML = `<div class="flex flex-wrap gap-2 text-xs"><span class="chip bg-slate-100 text-slate-700">${esc(c.phone || 'no phone')}</span><span class="chip ${b > 0 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">Old balance ${rs(b)}</span><span class="chip bg-slate-100 text-slate-700">${(c.sites || []).length} sites</span><span class="chip bg-slate-100 text-slate-700">Credit limit ${c.walkin ? 'none' : rs(limitOf(c))}</span>${draft.smart ? `<span class="chip bg-emerald-100 text-emerald-800">${ic('bolt', 'w-3 h-3 mr-1')}Site, stone and rate filled from last bill</span>` : ''}</div>`;
 }
 function renderItems() {
   $('#items').innerHTML = draft.items.map((it, i) => `
@@ -584,6 +652,7 @@ function updateTotals() {
   $('#advBox').classList.toggle('hidden', draft.method !== 'credit');
   const old = draft.customerId ? custBal(draft.customerId) : 0;
   $('#tBal').innerHTML = draft.customerId ? `Old balance <b>${rs(old)}</b> - after this bill <b class="${old + T.total - T.paid > 0 ? 'text-amber-700' : 'text-emerald-700'}">${rs(old + T.total - T.paid)}</b>` : '<span class="text-slate-500">Select a customer to see their balance.</span>';
+  if (draft.customerId && S.settings.auto.creditGuard && old + T.total - T.paid > limitOf(cust(draft.customerId))) $('#tBal').innerHTML += `<div class="text-rose-600 text-xs mt-1 font-medium">Over credit limit (${rs(limitOf(cust(draft.customerId)))}) - owner will be alerted by itself</div>`;
 }
 function saveDraft() {
   if (!need()) return;
@@ -622,7 +691,8 @@ function pgSales() {
 function setStatus(id, v) {
   if (!need()) return refresh();
   const b = S.sales.find(x => x.id === id); b.status = v;
-  log(`Order #${b.no} (${cust(b.customerId).name}) marked ${v}${v === 'Delivered' ? ' - customer can be sent a delivery message' : ''}`);
+  log(`Order #${b.no} (${cust(b.customerId).name}) marked ${v}`);
+  statusMsgs(b, v);
   save(); refresh(); toast(`Order #${b.no}: ${v}`);
 }
 
@@ -661,7 +731,7 @@ function pgCustomer(id) {
   return `
   <a href="#customers" class="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-900 mb-3">${ic('back', 'w-4 h-4')}All customers</a>
   <div class="card p-5 mb-4 flex flex-wrap items-center gap-4">
-    <div class="flex-1 min-w-[200px]"><h2 class="text-xl font-bold">${esc(c.name)}</h2><div class="text-sm text-slate-500">${esc(c.phone || '')}</div></div>
+    <div class="flex-1 min-w-[200px]"><h2 class="text-xl font-bold">${esc(c.name)}</h2><div class="text-sm text-slate-500">${esc(c.phone || '')}</div>${c.walkin ? '' : `<button class="chip mt-1 bg-slate-100 text-slate-700 hover:bg-slate-200 edit-only" onclick="openLimit('${c.id}')">Credit limit ${rs(limitOf(c))} - change</button>`}</div>
     <div class="text-right"><div class="text-xs text-slate-500">Total balance</div><div class="text-2xl font-bold ${bal > 0 ? 'text-amber-700' : 'text-emerald-700'}">${rs(bal)}</div></div>
     <div class="w-full flex flex-wrap gap-2">
       <button class="btn-p edit-only" onclick="newDraft();draft.customerId='${id}';location.hash='sale'">${ic('plus', 'w-4 h-4')}New bill</button>
@@ -751,12 +821,12 @@ function pgStock() {
   return `
   <div class="flex flex-wrap items-center gap-2 mb-4"><div class="text-sm text-slate-500">Stock goes down by itself with every bill and up with every purchase.</div>
     <div class="ml-auto flex gap-2"><button class="btn edit-only" onclick="openProductForm()">${ic('plus', 'w-4 h-4')}New stone</button><button class="btn-p edit-only" onclick="openPurchase()">${ic('truck', 'w-4 h-4')}Record purchase</button></div></div>
-  <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">${kpi('Total stock', num(rows.reduce((a, x) => a + Math.max(0, x.s), 0)) + ' sq ft', '', 'slate')}${kpi('Stock value (cost)', rs(value), '', 'emerald')}${kpi('Low stock items', lowStock().length, 'alert sent by itself', 'rose')}${kpi('Purchases this month', rs(stats(...periodRange('month')).purch), '', 'slate')}</div>
+  ${poCard()}<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">${kpi('Total stock', num(rows.reduce((a, x) => a + Math.max(0, x.s), 0)) + ' sq ft', '', 'slate')}${kpi('Stock value (cost)', rs(value), '', 'emerald')}${kpi('Low stock items', lowStock().length, 'alert sent by itself', 'rose')}${kpi('Purchases this month', rs(stats(...periodRange('month')).purch), '', 'slate')}</div>
   <div class="card overflow-hidden mb-4"><div class="overflow-x-auto"><table class="w-full"><thead><tr><th class="th">Stone</th><th class="th text-right">In stock (sq ft)</th><th class="th">Level</th><th class="th text-right">Buy rate</th><th class="th text-right">Sale rate</th><th class="th text-right">Value</th><th class="th"></th></tr></thead><tbody>
   ${rows.map(({ p, s }) => { const pc = Math.max(0, Math.min(100, s / (p.min * 4) * 100)), low = s < p.min;
     return `<tr class="hover:bg-slate-50"><td class="td"><button class="font-medium hover:text-emerald-700 text-left" onclick="stockMoves('${p.id}')">${esc(p.name)}</button><div class="text-xs text-slate-500">${p.type} · min ${num(p.min)} sq ft</div></td>
       <td class="td text-right font-semibold ${low ? 'text-rose-600' : ''}">${num(s)}</td>
-      <td class="td min-w-[120px]"><div class="h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full ${low ? 'bg-rose-500' : 'bg-emerald-500'}" style="width:${pc}%"></div></div>${low ? '<div class="text-[11px] text-rose-600 mt-1">Low - reorder</div>' : ''}</td>
+      <td class="td min-w-[120px]"><div class="h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full ${low ? 'bg-rose-500' : 'bg-emerald-500'}" data-w="${pc}%"></div></div>${low ? '<div class="text-[11px] text-rose-600 mt-1">Low - reorder</div>' : ''}</td>
       <td class="td text-right">${rs(p.cost)}</td><td class="td text-right">${rs(p.rate)}</td><td class="td text-right">${rs(Math.max(0, s) * p.cost)}</td>
       <td class="td whitespace-nowrap"><button class="btn !py-1 text-xs edit-only" onclick="openPurchase('${p.id}')">Buy</button> <button class="btn !py-1 text-xs edit-only" onclick="openProductForm('${p.id}')">Rates</button></td></tr>`; }).join('')}
   </tbody></table></div></div>
@@ -928,7 +998,7 @@ function pgExpenses() {
     <div class="ml-auto flex gap-2"><button class="btn edit-only" onclick="openExpense('home')">${ic('plus', 'w-4 h-4')}Home expense</button><button class="btn-p edit-only" onclick="openExpense('factory')">${ic('plus', 'w-4 h-4')}Factory expense</button></div></div>
   <div class="grid grid-cols-2 lg:grid-cols-3 gap-3 mb-4">${kpi('Factory expenses', rs(sum(all.filter(x => x.kind === 'factory'), 'amount')), '', 'rose')}${kpi('Home expenses', rs(sum(all.filter(x => x.kind === 'home'), 'amount')), 'kept separate from factory', 'amber')}${kpi('Entries', list.length, '', 'slate')}</div>
   <div class="grid lg:grid-cols-3 gap-4">
-    <div class="card p-5"><h3 class="font-semibold mb-3">By category</h3><div class="space-y-2.5">${Object.entries(byCat).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div><div class="flex justify-between text-sm"><span>${esc(k)}</span><b>${rs(v)}</b></div><div class="h-2 rounded-full bg-slate-100 mt-1"><div class="h-full rounded-full bg-rose-400" style="width:${v / mx * 100}%"></div></div></div>`).join('') || '<div class="text-sm text-slate-500">No expenses.</div>'}</div></div>
+    <div class="card p-5"><h3 class="font-semibold mb-3">By category</h3><div class="space-y-2.5">${Object.entries(byCat).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div><div class="flex justify-between text-sm"><span>${esc(k)}</span><b>${rs(v)}</b></div><div class="h-2 rounded-full bg-slate-100 mt-1"><div class="h-full rounded-full bg-rose-400" data-w="${v / mx * 100}%"></div></div></div>`).join('') || '<div class="text-sm text-slate-500">No expenses.</div>'}</div></div>
     <div class="card lg:col-span-2 overflow-hidden"><div class="overflow-x-auto max-h-[65vh]"><table class="w-full"><thead class="sticky top-0"><tr><th class="th">Date</th><th class="th">Type</th><th class="th">Category</th><th class="th">Note</th><th class="th text-right">Amount</th><th class="th">From</th></tr></thead><tbody>
     ${list.map(x => `<tr><td class="td whitespace-nowrap">${fdate(x.date)}</td><td class="td"><span class="chip ${x.kind === 'home' ? 'bg-amber-50 text-amber-700' : 'bg-rose-50 text-rose-700'}">${x.kind === 'home' ? 'Home' : 'Factory'}</span></td><td class="td">${esc(x.cat)}</td><td class="td text-slate-500">${esc(x.note || '')}</td><td class="td text-right font-medium">${rs(x.amount)}</td><td class="td">${x.acc === 'bank' ? 'Bank' : 'Cash'}</td></tr>`).join('')}
     </tbody></table></div></div>
@@ -992,7 +1062,7 @@ function pgReports() {
     <div class="card p-4 bg-slate-900 text-white border-slate-900"><div class="text-xs text-slate-300">Estimated profit</div><div class="text-2xl font-bold mt-1 ${net >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${rs(net)}</div><div class="text-xs text-slate-400 mt-1">Sales - stone cost ${short(st.cost)} - factory exp - labour</div></div>
   </div>
   <div class="grid lg:grid-cols-3 gap-4">
-    <div class="card p-5 lg:col-span-2"><h3 class="font-semibold mb-3">Sales by stone</h3><div class="space-y-3">${pr.map(([pid, v]) => `<div><div class="flex justify-between text-sm"><span>${esc(prod(pid).name)} <span class="text-slate-400">· ${num(v.sqft)} sq ft</span></span><b>${rs(v.amount)}</b></div><div class="h-2 rounded-full bg-slate-100 mt-1"><div class="h-full rounded-full bg-emerald-500" style="width:${v.amount / pmx * 100}%"></div></div></div>`).join('') || '<div class="text-sm text-slate-500">No sales in this period.</div>'}</div></div>
+    <div class="card p-5 lg:col-span-2"><h3 class="font-semibold mb-3">Sales by stone</h3><div class="space-y-3">${pr.map(([pid, v]) => `<div><div class="flex justify-between text-sm"><span>${esc(prod(pid).name)} <span class="text-slate-400">· ${num(v.sqft)} sq ft</span></span><b>${rs(v.amount)}</b></div><div class="h-2 rounded-full bg-slate-100 mt-1"><div class="h-full rounded-full bg-emerald-500" data-w="${v.amount / pmx * 100}%"></div></div></div>`).join('') || '<div class="text-sm text-slate-500">No sales in this period.</div>'}</div></div>
     <div class="card p-5"><h3 class="font-semibold mb-3">Top customers</h3>${cu.map(([cid, v]) => `<div class="flex justify-between text-sm py-1.5 border-t border-slate-100"><a class="hover:text-emerald-700" href="#customer/${cid}">${esc(cust(cid).name)}</a><b>${rs(v)}</b></div>`).join('') || '<div class="text-sm text-slate-500">-</div>'}
       <h3 class="font-semibold mt-5 mb-2">Expenses</h3>${Object.entries(st.byCat).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div class="flex justify-between text-sm py-1 border-t border-slate-100"><span>${esc(k)}</span><span>${rs(v)}</span></div>`).join('') || '<div class="text-sm text-slate-500">-</div>'}</div>
   </div>`;
@@ -1070,6 +1140,7 @@ function renderChat(ch) {
     h += `<div class="text-[10px] text-right opacity-60 mt-1">${clock(m.time)}</div></div></div>`;
     return h;
   }).join('');
+  if (box.lastElementChild) box.lastElementChild.classList.add('bub-new');
   box.scrollTop = box.scrollHeight;
 }
 function send(ch) {
@@ -1269,13 +1340,198 @@ function sendReport(from, to, label, auto) {
   save(); updateChip(); renderChat('wa');
   toast(`Report sent to "${S.settings.group}" (demo preview)`);
 }
+/* =========================================================
+   AUTOMATION CENTRE + LOOK & COLOURS
+   ========================================================= */
+const BKEY = KEY + '_backups';
+const rt = () => new Date('2000-01-01T' + S.settings.reportTime);
+const AUTOS = [
+  { k:'report', n:'Daily WhatsApp report', w:() => `Every day at ${clock(rt())}`, d:'Sales, cash, udhaar, expenses, stock and labour in one message to the owners group.', run:() => sendReport(today(), today(), 'Today', false) },
+  { k:'attRemind', n:'Attendance reminder', w:() => 'Every day at 10:00 AM', d:'If labour attendance is not marked by 10 AM, the 2 entry users get a reminder.', run:() => attReminder(true) },
+  { k:'smartFill', n:'Smart bill filling', w:() => 'On every new bill', d:"Picks the customer's last site, stone and rate by itself. Billing size and amount are worked out as you type.", run:null },
+  { k:'orderSheet', n:'Labour order sheet', w:() => 'On every bill', d:'Cutting sizes and finishing for labour, ready to print or save as PDF.', run:null },
+  { k:'lowStock', n:'Low stock + purchase order', w:() => 'On every bill', d:'When a stone goes below its minimum, a purchase order for the usual supplier is made by itself. You only press OK.', run:() => scanStock() },
+  { k:'creditGuard', n:'Credit limit guard', w:() => 'On every udhaar bill', d:'Shows a warning on the bill and alerts the owner when a customer goes over their credit limit.', run:null },
+  { k:'orderReady', n:'"Order ready" message', w:() => 'When an order is marked Ready', d:'The customer gets a WhatsApp message that the order is ready.', run:null },
+  { k:'delivered', n:'Delivery message + bill', w:() => 'When an order is marked Delivered', d:'The customer gets the bill and new balance on WhatsApp.', run:null },
+  { k:'reminders', n:'Udhaar reminders', w:() => 'Every Monday at 11:00 AM', d:'WhatsApp reminder to every customer who owes money and has not paid in 15 days.', run:() => sendReminders() },
+  { k:'salary', n:'Weekly salary sheet', w:() => 'Every Saturday at 5:00 PM', d:'Salary worked out from attendance, advances cut, owner told the total to pay.', run:() => salarySheet() },
+  { k:'bigAlert', n:'Big amount alert', w:() => 'On every entry', d:'Any bill, payment, purchase or expense of Rs 1 lakh or more alerts the owner.', run:null },
+  { k:'monthEnd', n:'Month-end summary', w:() => 'Last day of month, 8:00 PM', d:'Full month report with profit sent to the owners group.', run:() => monthSummary() },
+  { k:'backup', n:'Daily backup', w:() => 'Every day', d:'A copy of all data is saved by itself (last 7 kept). Restore with one click.', run:() => doBackup() }
+];
+const SWATCH = [['Emerald', '#059669'], ['Blue', '#2563eb'], ['Indigo', '#4f46e5'], ['Teal', '#0d9488'], ['Rose', '#e11d48'], ['Orange', '#ea580c'], ['Marble gold', '#a16207'], ['Charcoal', '#334155']];
+const SIDES = [['dark', 'Dark', '#0f172a'], ['navy', 'Navy', '#0b1f3a'], ['brand', 'Theme colour', null], ['light', 'Light', '#ffffff']];
+
+function migrate() {
+  S.settings.theme = Object.assign({ acc:'#059669', side:'dark', big:false }, S.settings.theme || {});
+  AUTOS.forEach(a => { if (S.settings.auto[a.k] === undefined) S.settings.auto[a.k] = true; });
+  S.outbox = S.outbox || []; S.pos = S.pos || []; S.autoLast = S.autoLast || {}; S.autoDay = S.autoDay || {};
+}
+function applyTheme() {
+  const t = S.settings.theme, r = document.documentElement.style;
+  r.setProperty('--acc', t.acc);
+  r.setProperty('--side', t.side === 'navy' ? '#0b1f3a' : t.side === 'brand' ? `color-mix(in srgb, ${t.acc} 72%, black)` : '#0f172a');
+  document.body.classList.toggle('side-light', t.side === 'light');
+  document.documentElement.classList.toggle('text-big', !!t.big);
+}
+function setTheme(k, v) { if (!need()) return refresh(); S.settings.theme[k] = v; save(); applyTheme(); refresh(); toast('Look updated everywhere'); }
+function themeCard() {
+  const t = S.settings.theme;
+  return `<div class="card p-5 lg:col-span-2"><h3 class="font-semibold">Look & colours</h3><p class="text-xs text-slate-500 mb-4">Pick your factory's colour. Buttons, charts, menus and labels change at once, on every page.</p>
+    <div class="grid md:grid-cols-3 gap-5">
+      <div><div class="lbl">Theme colour</div><div class="flex flex-wrap gap-2 items-center">${SWATCH.map(([n, c]) => `<button title="${n}" onclick="setTheme('acc','${c}')" class="edit-only w-9 h-9 rounded-full border-2 ${t.acc === c ? 'border-slate-900 scale-110' : 'border-white'} shadow" style="background:${c}"></button>`).join('')}
+        <label class="edit-only w-9 h-9 rounded-full border-2 border-dashed border-slate-300 grid place-items-center cursor-pointer text-slate-400" title="Any colour">${ic('plus', 'w-4 h-4')}<input type="color" class="sr-only" value="${t.acc}" onchange="setTheme('acc',this.value)"></label></div></div>
+      <div><div class="lbl">Side menu</div><div class="grid grid-cols-2 gap-2">${SIDES.map(([k, n, c]) => `<button onclick="setTheme('side','${k}')" class="edit-only flex items-center gap-2 rounded-lg border px-2.5 py-2 text-sm ${t.side === k ? 'border-emerald-500 bg-emerald-50 font-medium' : 'border-slate-200'}"><span class="w-4 h-4 rounded border border-slate-300" style="background:${c || t.acc}"></span>${n}</button>`).join('')}</div></div>
+      <div><div class="lbl">Text size</div><div class="grid grid-cols-2 gap-2">${[[false, 'Normal'], [true, 'Large']].map(([v, n]) => `<button onclick="setTheme('big',${v})" class="edit-only rounded-lg border px-2.5 py-2 text-sm ${!!t.big === v ? 'border-emerald-500 bg-emerald-50 font-medium' : 'border-slate-200'}">${n}</button>`).join('')}</div>
+        <div class="mt-3 flex flex-wrap items-center gap-2"><span class="btn-p !py-1.5 text-xs">Sample button</span><span class="chip bg-emerald-100 text-emerald-800">Paid</span><span class="text-emerald-700 font-bold">Rs 78,000</span></div></div>
+    </div></div>`;
+}
+
+function notifyOut(to, text, kind) { S.outbox.unshift({ t:Date.now(), to, text, kind }); S.outbox = S.outbox.slice(0, 120); }
+const limitOf = c => c.walkin ? Infinity : (c.limit || 300000);
+function big(steps, kind, amt, who) {
+  if (!S.settings.auto.bigAlert || amt < 100000) return;
+  const t = `Big amount alert sent to Owner: ${kind} ${rs(amt)}${who ? ' - ' + who : ''}`; notifyOut('Owner', t, 'Alert'); steps.push(t);
+}
+function saleGuards(b) {
+  const out = [], c = cust(b.customerId), bal = custBal(c.id), lim = limitOf(c);
+  if (S.settings.auto.creditGuard && b.total - b.paid > 0 && bal > lim) { const t = `Credit limit crossed: ${c.name} now owes ${rs(bal)} (limit ${rs(lim)}) - owner alerted`; notifyOut('Owner', t, 'Alert'); log(t); out.push(t); }
+  const bs = []; big(bs, 'Sale bill #' + b.no, b.total, c.name); bs.forEach(t => { log(t); out.push(t); });
+  return out;
+}
+function statusMsgs(b, v) {
+  const c = cust(b.customerId), st = siteOf(b.customerId, b.siteId);
+  if (c.walkin) return;
+  if (v === 'Ready' && S.settings.auto.orderReady) { notifyOut(c.name, `Assalam o Alaikum ${c.name}, aap ka order #${b.no}${st ? ' (' + st.name + ')' : ''} tayyar hai. Delivery ke liye hum jald rabta karenge. - ${S.settings.name}`, 'Order ready'); log(`"Order ready" WhatsApp sent to ${c.name} by itself (order #${b.no})`); }
+  if (v === 'Delivered' && S.settings.auto.delivered) { notifyOut(c.name, `Order #${b.no} deliver ho gaya. Bill ${rs(b.total)}, paid ${rs(b.paid)}. Aap ka kul baqaya: ${rs(custBal(c.id))}. Shukriya! - ${S.settings.name}`, 'Delivered'); log(`Delivery message + bill sent to ${c.name} by itself (order #${b.no})`); }
+}
+function smartFill() {
+  draft.smart = false;
+  if (!S.settings.auto.smartFill || !draft.customerId) return;
+  const last = S.sales.filter(b => b.customerId === draft.customerId).slice(-1)[0]; if (!last) return;
+  if (last.siteId) draft.siteId = last.siteId;
+  const it = draft.items[0], li = last.items[0];
+  if (draft.items.length === 1 && !it.al && !it.aw && li) { it.productId = li.productId; it.rate = li.rate; it.finish = li.finish || 'Plain'; }
+  draft.smart = true;
+}
+function openLimit(cid) {
+  if (!need()) return; const c = cust(cid);
+  modal(`Credit limit - ${esc(c.name)}`, fld('Maximum udhaar (Rs)', `<input id="cl_a" type="number" class="inp" value="${c.limit || 300000}">`) + '<p class="text-xs text-slate-500">When this customer goes over the limit, the bill shows a warning and the owner gets an alert by itself.</p>',
+    `<button class="btn" onclick="closeModal()">Cancel</button><button class="btn-p" onclick="saveLimit('${cid}')">Save</button>`);
+}
+function saveLimit(cid) { const v = +val('cl_a'); if (!(v > 0)) return toast('Type the amount.'); cust(cid).limit = v; log(`Credit limit for ${cust(cid).name} set to ${rs(v)}`); save(); closeModal(); refresh(); }
+
+function makePO(p) {
+  if (!S.settings.auto.lowStock || !S.pos || S.pos.some(x => x.productId === p.id && x.status !== 'received')) return null;
+  const last = S.purchases.filter(x => x.productId === p.id).slice(-1)[0], sup = last ? last.supplierId : S.suppliers[0].id;
+  const qty = Math.max(100, Math.ceil((p.min * 4 - stockOf(p.id)) / 100) * 100);
+  S.pos.unshift({ id:uid(), date:today(), productId:p.id, supplierId:sup, sqft:qty, rate:p.cost, status:'draft' });
+  const t = `Purchase order made by itself: ${num(qty)} sq ft ${p.name} from ${supp(sup).name} - waiting for your OK`; log(t); return t;
+}
+function poSend(id) {
+  if (!need()) return; const o = S.pos.find(x => x.id === id), p = prod(o.productId), s = supp(o.supplierId);
+  notifyOut(s.name, `Assalam o Alaikum, ${S.settings.name} ka order: ${p.name} ${num(o.sqft)} sq ft @ ${rs(o.rate)}. Meharbani kar ke delivery date bata dein.`, 'Purchase order');
+  o.status = 'sent'; log(`Purchase order sent to ${s.name} on WhatsApp: ${num(o.sqft)} sq ft ${p.name}`); save(); refresh(); toast('Order sent to supplier (demo)');
+}
+function poReceive(id) {
+  if (!need()) return; const o = S.pos.find(x => x.id === id);
+  const steps = savePurchase({ date:today(), supplierId:o.supplierId, productId:o.productId, sqft:o.sqft, rate:o.rate, amount:Math.round(o.sqft * o.rate), paid:0, acc:'bank' });
+  refresh(); showDone('Stock received', steps);
+}
+function poCard() {
+  const open = (S.pos || []).filter(x => x.status !== 'received'); if (!open.length) return '';
+  return `<div class="card p-4 mb-4"><div class="flex items-center gap-2 mb-2">${ic('bolt', 'w-4 h-4 text-amber-600')}<h3 class="font-semibold">Purchase orders made by itself</h3></div>
+  <div class="space-y-2">${open.map(o => `<div class="flex flex-wrap items-center gap-2 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2"><div class="flex-1 min-w-[180px] text-sm"><b>${esc(prod(o.productId).name)}</b> - ${num(o.sqft)} sq ft from ${esc(supp(o.supplierId).name)} <span class="text-slate-500">(${rs(o.sqft * o.rate)})</span></div>
+    <span class="chip ${o.status === 'sent' ? 'bg-sky-100 text-sky-800' : 'bg-amber-100 text-amber-800'}">${o.status === 'sent' ? 'Sent to supplier' : 'Waiting for OK'}</span>
+    ${o.status === 'draft' ? `<button class="btn-p !py-1 text-xs edit-only" onclick="poSend('${o.id}')">OK, send on WhatsApp</button>` : ''}<button class="btn !py-1 text-xs edit-only" onclick="poReceive('${o.id}')">Stock received</button></div>`).join('')}</div></div>`;
+}
+function attReminder(manual) {
+  const n = Object.keys(S.att[today()] || {}).length, L = S.labour.length;
+  if (!manual && n >= L) return;
+  notifyOut('Owner, Munshi', `Haazri abhi tak mark nahi hui (${n} of ${L}). ERP mein "Mark all present" daba dein.`, 'Reminder');
+  log(`Attendance reminder sent to the 2 entry users (${n} of ${L} marked)`);
+}
+function scanStock() { const t = lowStock().map(makePO).filter(Boolean); if (!t.length) log('Stock check done by itself: nothing new to order'); }
+function sendReminders() {
+  const since = addDays(today(), -15); let n = 0;
+  S.customers.forEach(c => {
+    if (c.walkin) return; const b = custBal(c.id); if (b <= 0) return;
+    if (S.receipts.some(r => r.customerId === c.id && r.date > since)) return;
+    notifyOut(c.name, `Assalam o Alaikum ${c.name}, ${S.settings.name} mein aap ka baqaya ${rs(b)} hai. Meharbani kar ke jald ada kar dein. Shukriya.`, 'Udhaar reminder'); n++;
+  });
+  log(`Udhaar reminders sent by itself to ${n} customers on WhatsApp`);
+}
+function salarySheet() {
+  const [f, to] = periodRange('week'); let n = 0, t = 0;
+  S.labour.forEach(l => { const w = wages(l, f, to); if (w.due > 0) { n++; t += w.due; } });
+  notifyOut('Owner', `Is hafte ki salary tayyar: ${n} workers, kul ${rs(t)}. Labour > Salary mein "Pay all" daba dein.`, 'Salary');
+  log(`Weekly salary sheet ready by itself: ${n} workers, total due ${rs(t)}`);
+}
+function monthSummary() {
+  const [f] = periodRange('month');
+  S.wa.push({ who:'bot', name:'Factory ERP Bot', text:genReport(f, today(), 'This month'), time:Date.now() });
+  log(`Month summary sent by itself to WhatsApp group "${S.settings.group}"`);
+}
+function doBackup() {
+  let b = []; try { b = JSON.parse(localStorage.getItem(BKEY) || '[]'); } catch (e) {}
+  b.unshift({ t:Date.now(), data:JSON.stringify(S) });
+  for (let keep = 7; keep > 0; keep--) { try { localStorage.setItem(BKEY, JSON.stringify(b.slice(0, keep))); break; } catch (e) {} }
+  log('Daily backup saved by itself');
+}
+function askRestore(i) { if (!need()) return; modal('Restore this backup?', '<p class="text-sm">All data goes back to how it was at that time.</p>', `<button class="btn" onclick="closeModal()">Cancel</button><button class="btn-p" onclick="doRestore(${i})">Restore</button>`); }
+function doRestore(i) {
+  const b = JSON.parse(localStorage.getItem(BKEY) || '[]'); if (!b[i]) return;
+  S = JSON.parse(b[i].data); migrate(); log('Backup restored'); save(); closeModal(); applyTheme(); render(); toast('Backup restored');
+}
+function runAuto(k) { if (!need()) return; const a = AUTOS.find(x => x.k === k); a.run(); S.autoLast[k] = Date.now(); save(); refresh(); toast(a.n + ': done'); }
+function toggleBtn(k) { const on = S.settings.auto[k]; return `<button onclick="toggleAuto('${k}')" title="On / off" class="edit-only relative w-11 h-6 shrink-0 rounded-full transition ${on ? 'bg-emerald-500' : 'bg-slate-300'}"><span class="absolute top-0.5 ${on ? 'left-[22px]' : 'left-0.5'} w-5 h-5 bg-white rounded-full shadow transition-all"></span></button>`; }
+
+function pgAuto() {
+  const A = S.settings.auto, on = AUTOS.filter(a => A[a.k]).length, t0 = new Date(today() + 'T00:00:00').getTime();
+  const todayJobs = S.log.filter(l => l.t >= t0).length;
+  let backups = []; try { backups = JSON.parse(localStorage.getItem(BKEY) || '[]'); } catch (e) {}
+  const kindC = { Alert:'bg-rose-100 text-rose-800', 'Udhaar reminder':'bg-amber-100 text-amber-800', 'Order ready':'bg-sky-100 text-sky-800', Delivered:'bg-emerald-100 text-emerald-800', 'Purchase order':'bg-violet-100 text-violet-800' };
+  return `
+  <div class="card p-5 mb-4">
+    <div class="flex flex-wrap items-center gap-4">
+      <div class="w-12 h-12 rounded-2xl bg-emerald-600 text-white grid place-items-center">${ic('bolt', 'w-6 h-6')}</div>
+      <div class="flex-1 min-w-[200px]"><h2 class="text-xl font-bold">The ERP works by itself</h2><p class="text-sm text-slate-500">These jobs run on their own - nobody has to remember them. Switch any of them on or off.</p></div>
+      <div class="flex gap-3">
+        <div class="rounded-xl bg-slate-50 px-4 py-2 text-center"><div class="kpi-val text-2xl font-bold text-emerald-700">${on}</div><div class="text-[11px] text-slate-500">of ${AUTOS.length} running</div></div>
+        <div class="rounded-xl bg-slate-50 px-4 py-2 text-center"><div class="kpi-val text-2xl font-bold">${todayJobs}</div><div class="text-[11px] text-slate-500">jobs done today</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="grid sm:grid-cols-2 xl:grid-cols-3 gap-3 mb-4">${AUTOS.map(a => { const isOn = A[a.k], last = S.autoLast[a.k];
+    return `<div class="card p-4 flex flex-col ${isOn ? '' : 'opacity-60'}">
+      <div class="flex items-start gap-3"><span class="mt-1.5 w-2.5 h-2.5 rounded-full shrink-0 ${isOn ? 'bg-emerald-500 live-dot' : 'bg-slate-300'}"></span>
+        <div class="flex-1"><div class="font-semibold text-sm">${a.n}</div><div class="text-xs text-emerald-700 font-medium mt-0.5">${a.w()}</div></div>${toggleBtn(a.k)}</div>
+      <p class="text-xs text-slate-500 mt-2 flex-1">${a.d}</p>
+      <div class="flex items-center justify-between gap-2 mt-3 text-[11px] text-slate-400"><span>${last ? 'Last run ' + new Date(last).toLocaleDateString('en-GB', { day:'numeric', month:'short' }) + ' ' + clock(last) : 'Runs automatically'}</span>
+        ${a.run ? `<button class="btn !py-1 !px-2.5 text-xs edit-only" onclick="runAuto('${a.k}')">Run now</button>` : ''}</div>
+    </div>`; }).join('')}</div>
+  <div class="grid lg:grid-cols-2 gap-4">
+    <div class="card overflow-hidden"><div class="p-4 pb-2"><h3 class="font-semibold">Messages sent by itself</h3><p class="text-xs text-slate-500">Demo preview. In the real system these go out on WhatsApp on their own.</p></div>
+      <div class="max-h-[420px] overflow-y-auto divide-y divide-slate-100">${S.outbox.map(o => `<div class="px-4 py-2.5"><div class="flex items-center gap-2 text-xs"><span class="chip ${kindC[o.kind] || 'bg-slate-100 text-slate-700'}">${esc(o.kind)}</span><b>To: ${esc(o.to)}</b><span class="ml-auto text-slate-400">${clock(o.t)}</span></div><div class="text-sm text-slate-600 mt-1">${esc(o.text)}</div></div>`).join('') || '<div class="px-4 py-6 text-sm text-slate-500">Nothing yet. Mark an order Ready, or press "Run now" on Udhaar reminders.</div>'}</div></div>
+    <div class="space-y-4">
+      ${poCard() || '<div class="card p-4 text-sm text-slate-500">No purchase orders waiting. When stock runs low, an order for the usual supplier appears here by itself.</div>'}
+      <div class="card p-4"><h3 class="font-semibold mb-2">Backups</h3>${backups.map((b, i) => `<div class="flex items-center justify-between text-sm py-1.5 border-t border-slate-100"><span>${new Date(b.t).toLocaleString('en-GB', { day:'numeric', month:'short', hour:'numeric', minute:'2-digit' })}</span><button class="btn !py-1 text-xs edit-only" onclick="askRestore(${i})">Restore</button></div>`).join('') || '<div class="text-sm text-slate-500">The first backup is made today by itself.</div>'}</div>
+    </div>
+  </div>`;
+}
+
 function checkAuto() {
-  const now = new Date(), t = today(), [h, m] = S.settings.reportTime.split(':').map(Number);
-  if (S.settings.auto.report && S.lastReport !== t && (now.getHours() > h || (now.getHours() === h && now.getMinutes() >= m))) sendReport(t, t, 'Today', true);
-  if (S.settings.auto.reminders && now.getDay() === 1 && S.lastRemind !== t) {
-    const n = S.customers.filter(c => custBal(c.id) > 0 && !c.walkin).length; S.lastRemind = t;
-    log(`Monday udhaar reminders prepared for ${n} customers (WhatsApp)`); save();
-  }
+  const now = new Date(), t = today(), H = now.getHours() + now.getMinutes() / 60, A = S.settings.auto, [h, m] = S.settings.reportTime.split(':').map(Number);
+  const due = k => A[k] && S.autoDay[k] !== t, mark = k => { S.autoDay[k] = t; S.autoLast[k] = Date.now(); };
+  let changed = false;
+  if (A.report && S.lastReport !== t && H >= h + m / 60) { sendReport(t, t, 'Today', true); S.autoLast.report = Date.now(); changed = true; }
+  if (due('attRemind') && H >= 10 && now.getDay() !== 0 && Object.keys(S.att[t] || {}).length < S.labour.length) { attReminder(false); mark('attRemind'); changed = true; }
+  if (due('reminders') && now.getDay() === 1 && H >= 11) { sendReminders(); mark('reminders'); changed = true; }
+  if (due('salary') && now.getDay() === 6 && H >= 17) { salarySheet(); mark('salary'); changed = true; }
+  if (due('monthEnd') && t === lastDay(t) && H >= 20) { monthSummary(); mark('monthEnd'); changed = true; }
+  if (due('backup')) { doBackup(); mark('backup'); changed = true; }
+  if (changed) { save(); const k = (location.hash.slice(1) || 'dashboard').split('/')[0]; if (k === 'dashboard' || k === 'automation') refresh(); }
   updateChip();
 }
 
@@ -1342,13 +1598,8 @@ function pgSettings() {
       ${fld('Billing size - round actual size up to the next', `<select class="inp edit-only" onchange="setSet('round',+this.value)">${[1, 2, 3, 6].map(v => `<option value="${v}" ${s.round == v ? 'selected' : ''}>${v} inch</option>`).join('')}</select>`)}
       <div class="grid grid-cols-2 gap-3">${fld('Daily WhatsApp report time', `<input type="time" class="inp edit-only" value="${s.reportTime}" onchange="setSet('reportTime',this.value)">`)}${fld('WhatsApp group', `<input class="inp edit-only" value="${esc(s.group)}" onchange="setSet('group',this.value)">`)}</div>
     </div>
-    <div class="card p-5"><h3 class="font-semibold">Automations</h3><p class="text-xs text-slate-500 mb-1">These run by themselves - nobody has to remember.</p>
-      ${tog('report', `Daily report to WhatsApp group at ${clock(new Date('2000-01-01T' + s.reportTime))}`, 'Sales, cash, udhaar, expenses, stock and labour in one message')}
-      ${tog('orderSheet', 'Labour order sheet with every bill', 'Cutting sizes and finishing, ready to print or PDF')}
-      ${tog('lowStock', 'Low stock alert', 'Warns when any stone goes below its minimum')}
-      ${tog('reminders', 'Udhaar reminders every Monday', 'WhatsApp reminder to customers who owe money')}
-      ${tog('salary', 'Salary from attendance', 'Weekly and monthly salary worked out, advances cut by themselves')}
-    </div>
+    <div class="card p-5"><h3 class="font-semibold">Automations</h3><p class="text-xs text-slate-500 mb-3">${AUTOS.filter(a => A[a.k]).length} of ${AUTOS.length} jobs run by themselves: daily report, reminders, purchase orders, salary sheet, backups and more.</p><a href="#automation" class="btn-p">${ic('bolt', 'w-4 h-4')}Open Automation Centre</a></div>
+    ${themeCard()}
     <div class="card p-5 lg:col-span-2"><h3 class="font-semibold">Users & permissions</h3><p class="text-xs text-slate-500 mb-3">${entries} of 2 users can enter data. The others can only see reports. Switch user at the top to try it.</p>
       <div class="overflow-x-auto"><table class="w-full"><thead><tr><th class="th">User</th><th class="th">Permission</th><th class="th">Can do</th></tr></thead><tbody>
       ${S.users.map(u => `<tr><td class="td"><input class="inp !py-1 edit-only" value="${esc(u.name)}" onchange="renameUser('${u.id}',this.value)"></td>
@@ -1369,10 +1620,10 @@ function setRole(id, role) {
   S.users.find(u => u.id === id).role = role; log(`Permission changed for ${S.users.find(u => u.id === id).name}: ${role === 'entry' ? 'data entry' : 'view only'}`); save(); refresh();
 }
 function askReset() { modal('Reset demo data?', '<p class="text-sm">All entries go back to the sample data.</p>', `<button class="btn" onclick="closeModal()">Cancel</button><button class="btn-p !bg-rose-600" onclick="doReset()">Reset</button>`); }
-function doReset() { localStorage.removeItem(KEY); draft = null; seed(); save(); closeModal(); location.hash = 'dashboard'; render(); toast('Demo data reset'); }
+function doReset() { localStorage.removeItem(KEY); draft = null; seed(); migrate(); lowStock().forEach(makePO); save(); applyTheme(); closeModal(); location.hash = 'dashboard'; render(); toast('Demo data reset'); }
 
 const PAGES = { dashboard:pgDash, sale:pgSale, sales:pgSales, customers:pgCustomers, customer:pgCustomer, orders:pgOrders, stock:pgStock, suppliers:pgSuppliers, supplier:pgSupplier,
-  labour:pgLabour, expenses:pgExpenses, accounts:pgAccounts, reports:pgReports, calc:pgCalc, assistant:pgAssistant, settings:pgSettings };
+  labour:pgLabour, expenses:pgExpenses, accounts:pgAccounts, reports:pgReports, calc:pgCalc, assistant:pgAssistant, automation:pgAuto, settings:pgSettings };
 
 /* =========================================================
    SAMPLE DATA (last 30 days, made fresh on first open)
@@ -1462,6 +1713,8 @@ function seed() {
 function start() {
   try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
   if (!S || S.v !== 1) { seed(); save(); }
+  migrate(); if (!S.pos.length && !S.autoLast.firstPO) { lowStock().forEach(makePO); S.autoLast.firstPO = Date.now(); save(); }
+  applyTheme();
   $('#menuIc').innerHTML = ic('menu', 'w-6 h-6');
   render();
   checkAuto(); setInterval(checkAuto, 30000);
