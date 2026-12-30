@@ -490,6 +490,11 @@ function pgDash() {
       <a href="#assistant" class="btn">${ic('mic', 'w-4 h-4')}Speak / WhatsApp entry</a>
     </div>
   </div>
+  <button onclick="openGuide()" class="w-full mb-5 card p-3 sm:p-4 flex items-center gap-3 sm:gap-4 text-left hover:shadow-md transition group">
+    <div class="relative w-24 sm:w-32 aspect-video rounded-lg overflow-hidden bg-slate-900 shrink-0"><img src="guide.jpg" alt="" class="w-full h-full object-cover opacity-80" onerror="this.remove()"><span class="absolute inset-0 grid place-items-center"><span class="w-9 h-9 rounded-full bg-white/95 grid place-items-center text-emerald-700 shadow group-hover:scale-110 transition"><svg class="w-4 h-4 ml-0.5" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg></span></span></div>
+    <div class="flex-1 min-w-0"><div class="font-semibold">Video guide: poora system kaise chalayen</div><div class="text-xs sm:text-sm text-slate-500">Qadam ba qadam, Roman Urdu mein. Har page aur har kaam, 3 minute mein.</div></div>
+    <span class="btn-p !py-1.5 text-sm hidden sm:inline-flex">Play video</span>
+  </button>
   <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
     ${kpi("Today's sales", rs(st.total), `${st.bills} bills · ${num(st.sqft)} sq ft`, 'emerald')}
     ${kpi('Money received today', rs(st.cashIn + st.bankIn), `Cash ${rs(st.cashIn)} · Bank ${rs(st.bankIn)}`, 'sky')}
@@ -1890,6 +1895,9 @@ function pgUpload() {
   <div id="upList" class="space-y-3">${UP.map(upCard).join('') || '<div id="upEmpty" class="text-center text-sm text-slate-400 py-8">Uploaded bills show here.</div>'}</div>`;
 }
 
+function openGuide() {
+  modal('Video guide - system kaise chalayen', '<video src="guide.mp4" poster="guide.jpg" controls autoplay playsinline class="w-full rounded-xl bg-black aspect-video"></video><p class="text-xs text-slate-500">Awaz nahi hai, sirf halki music. Har qadam ki baat neeche likhi hai. Kisi bhi waqt rok kar dobara dekh sakte hain.</p>', '<button class="btn" onclick="closeModal()">Close</button>', true);
+}
 const PAGES = { upload:pgUpload, dashboard:pgDash, sale:pgSale, sales:pgSales, customers:pgCustomers, customer:pgCustomer, orders:pgOrders, stock:pgStock, suppliers:pgSuppliers, supplier:pgSupplier,
   labour:pgLabour, expenses:pgExpenses, accounts:pgAccounts, reports:pgReports, calc:pgCalc, assistant:pgAssistant, automation:pgAuto, settings:pgSettings };
 
