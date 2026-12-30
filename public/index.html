@@ -1902,7 +1902,7 @@ function pgUpload() {
 function pgPricing() {
   const sec = (t, s) => `<div class="mb-3 mt-8 first:mt-0"><h2 class="text-xl font-bold">${t}</h2>${s ? `<p class="text-sm text-slate-500">${s}</p>` : ''}</div>`;
   const tech = [
-    ['bolt', 'Cloud server', 'System 24 ghante online. Factory, ghar ya safar, har jagah chalta hai.'],
+    ['bolt', 'Hosting + domain', 'Tez cloud server aur aap ka apna domain. System 24 ghante online, har jagah chalta hai.'],
     ['users', 'Phone aur laptop', 'Kuch install nahi karna. Link kholein aur kaam shuru.'],
     ['chart', 'Tez database', 'Hazaron bill hon tab bhi page 1 second mein khulta hai.'],
     ['chat', 'AI agent', 'Urdu aur Roman Urdu samajhta hai. Likh kar ya bol kar entry.'],
@@ -1933,12 +1933,12 @@ function pgPricing() {
     <div class="card p-6 border-2 !border-emerald-500 relative"><span class="absolute -top-3 left-5 chip bg-emerald-600 text-white">Ek dafa</span>
       <div class="text-sm text-slate-500">Poora system, set-up aur training</div>
       <div class="text-3xl font-bold text-emerald-700 mt-1">Rs 3,50,000 - 5,50,000</div>
-      <ul class="mt-4 space-y-1.5 text-sm">${['Is demo ke saare pages aur features', 'Apna data khud daalne ki aasaan training', '6 users (2 entry, 4 sirf dekhne wale)', 'AI agent, WhatsApp report, bill photo reading', 'Aap ke staff ki training'].map(x => `<li class="flex gap-2">${ic('check', 'w-4 h-4 text-emerald-600 mt-0.5')}${x}</li>`).join('')}</ul>
+      <ul class="mt-4 space-y-1.5 text-sm">${['Is demo ke saare pages aur features', 'Apna data khud daalne ki aasaan training', 'Hosting aur domain ka poora set-up', '6 users (2 entry, 4 sirf dekhne wale)', 'AI agent, WhatsApp report, bill photo reading', 'Aap ke staff ki training'].map(x => `<li class="flex gap-2">${ic('check', 'w-4 h-4 text-emerald-600 mt-0.5')}${x}</li>`).join('')}</ul>
     </div>
     <div class="card p-6 relative"><span class="absolute -top-3 left-5 chip bg-slate-900 text-white">Mahana</span>
       <div class="text-sm text-slate-500">4th mahine se (pehle 3 mahine free)</div>
       <div class="text-3xl font-bold mt-1">Rs 15,000 - 25,000 <span class="text-base font-medium text-slate-500">/ mahina</span></div>
-      <ul class="mt-4 space-y-1.5 text-sm">${['Cloud server aur rozana backup', 'AI ka kharcha', 'WhatsApp messages (aam istemal tak)', 'Updates aur naye chhote features', 'Support: call aur WhatsApp par'].map(x => `<li class="flex gap-2">${ic('check', 'w-4 h-4 text-emerald-600 mt-0.5')}${x}</li>`).join('')}</ul>
+      <ul class="mt-4 space-y-1.5 text-sm">${['Hosting: tez cloud server, 24 ghante online', 'Domain: aap ka apna address (jaise erp.aapkifactory.com), saalana fees bhi shamil', 'Rozana backup aur SSL security (https)', 'AI ka kharcha', 'WhatsApp messages (aam istemal tak)', 'Updates aur naye chhote features', 'Support: call aur WhatsApp par'].map(x => `<li class="flex gap-2">${ic('check', 'w-4 h-4 text-emerald-600 mt-0.5')}${x}</li>`).join('')}</ul>
     </div>
   </div>
   <div class="grid sm:grid-cols-2 gap-3 mt-3">
